@@ -49,7 +49,7 @@ or
 ## Where it applies
 
 In this repository (issues, pull requests, discussions and releases) and
-anywhere you speak for the project, such as a post about Ink Away.
+anywhere you speak for the project, such as a post about Panels+.
 
 ## Reporting
 
