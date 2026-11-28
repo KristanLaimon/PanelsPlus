@@ -53,7 +53,7 @@ anywhere you speak for the project, such as a post about Panels+.
 
 ## Reporting
 
-If something here makes you uncomfortable, write to me at emir1.ertorer@gmail.com. Every
+If something here makes you uncomfortable, write to me at krislimondev@gmail.com. Every
 report is read and kept private. I may remove comments, lock threads or block
 people who break these rules, for a while or for good, depending on what
 happened.
