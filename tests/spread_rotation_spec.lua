@@ -641,7 +641,7 @@ describe("Double-page spread settings in the menus", function()
     it("keeps spread mode in the common settings only", function()
         local menu_items = {}
         MainMenu.addToMainMenu({ settings = Settings.withDefaults({}) }, menu_items)
-        assert.is_nil(findItem(menu_items.panels_plus.sub_item_table, "Auto-rotate double-page spreads"))
+        assert.is_nil(findItem(menu_items.panels_plus_settings.sub_item_table, "Auto-rotate double-page spreads"))
     end)
 
     it("offers spread direction only in advanced settings", function()
@@ -657,7 +657,7 @@ describe("Double-page spread settings in the menus", function()
                 chosen = direction
             end,
         }, menu_items)
-        local entry = findItem(menu_items.panels_plus.sub_item_table, "Spread rotation direction")
+        local entry = findItem(menu_items.panels_plus_settings.sub_item_table, "Spread rotation direction")
         local choices = entry.sub_item_table
 
         assert.equals("Same as KOReader's image viewer", choices[1].text)

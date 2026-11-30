@@ -522,7 +522,7 @@ describe("ViewerController page-turn animation settings", function()
         controller.active_panel_viewer = { prefer_native_text_layer = true }
         local menu_items = {}
         MainMenu.addToMainMenu(controller, menu_items)
-        local preference = menu_items.panels_plus.sub_item_table[6]
+        local preference = menu_items.panels_plus_settings.sub_item_table[1]
 
         assert.equals("Prefer native-text layer in PDF files over Panels+ text recognition", preference.text)
         assert.is_true(preference.help_text:find(preference.text, 1, true) == 1)
@@ -547,7 +547,7 @@ describe("ViewerController page-turn animation settings", function()
         local controller = makeController(Settings.withDefaults({}))
         local menu_items = {}
         MainMenu.addToMainMenu(controller, menu_items)
-        assert.equals(10, #menu_items.panels_plus.sub_item_table)
+        assert.equals(5, #menu_items.panels_plus_settings.sub_item_table)
         controller:showOcrLanguageMenu({})
         local choices = shownOcrMenu().item_table
         assert.equals(3, #choices)
@@ -897,25 +897,13 @@ describe("ViewerController page-turn animation settings", function()
         assert.is_nil(item.select_enabled)
     end)
 
-    it("keeps common spread and reading-order settings out of advanced options", function()
+    it("groups common and advanced options in their new categories", function()
         local menu_items = {}
         MainMenu.addToMainMenu({ settings = Settings.withDefaults({}) }, menu_items)
-        local common = {
-            ["Auto-rotate double-page spreads"] = true,
-            ["Remove the fold line from double-page spreads"] = true,
-            ["Manga mode (right to left)"] = true,
-            ["Comic mode (left to right)"] = true,
-        }
-        local advanced = {}
-        for _, item in ipairs(menu_items.panels_plus.sub_item_table) do
-            assert.is_nil(common[item.text])
-            advanced[item.text] = true
-        end
-        assert.is_nil(advanced["Invert tap direction"])
-        assert.is_nil(advanced["Invert panel swipe direction"])
-        assert.is_true(advanced["Open panels with"])
-        assert.is_true(advanced["Pre-render next panel"])
-        assert.is_true(advanced["Animation"])
+        assert.equals("Open panels with", menu_items.panels_plus_gestures.sub_item_table[1].text)
+        assert.equals("Rotate spreads", menu_items.panels_plus_settings.sub_item_table[2].text)
+        assert.equals("Pre-render next panel", menu_items.panels_plus_advanced.sub_item_table[1].text)
+        assert.is_true(menu_items.panels_plus_animation.text:find("Transitions & Animations", 1, true) ~= nil)
     end)
 end)
 

@@ -58,7 +58,7 @@ local ViewerController = require("src.viewer_controller")
 --- @field panel_prerender_action function|nil Scheduled next-panel warm-up, if any.
 local PanelsPlus = WidgetContainer:extend({
     name = "panelsplus",
-    is_doc_only = true,
+    is_doc_only = false,
 })
 
 --- Copy module methods onto the plugin class without altering module tables.
@@ -84,12 +84,18 @@ include(PanelsPlus, ProfileMenu)
 --- Initialize settings, panel cache state, menu registration, actions, and hook.
 function PanelsPlus:init()
     self.settings = Settings.load()
+    if not self.ui.document then
+        self.ui.menu:registerToMainMenu(self)
+        Menu.installTopbar()
+        return
+    end
     Timing.enabled = self.settings.debug_mode == true
     self:loadDocSettings()
     self.panel_cache = {}
     self.panel_cache_order = {}
     self.panel_prefetch_actions = {}
     self.ui.menu:registerToMainMenu(self)
+    Menu.installTopbar()
     self:onDispatcherRegisterActions()
     self:patchNativePanelZoom()
     self:applyNativePanelSetting()
@@ -644,6 +650,9 @@ end
 
 --- KOReader save hook: persist current settings.
 function PanelsPlus:onSaveSettings()
+    if not self.ui.document then
+        return
+    end
     self:saveSettings()
     self:saveDocSettings()
     self:keepSpreadRotationOutOfDocSettings()
@@ -709,6 +718,9 @@ end
 --- Closing a book normally runs `onCloseDocument` first. If KOReader skips
 --- that event, this hook still releases the overlay and restores the screen.
 function PanelsPlus:onCloseWidget()
+    if not self.ui.document then
+        return
+    end
     if not self._panels_plus_torn_down then
         self:teardownDocumentResources()
         SpreadRotation.onCloseDocument(self)

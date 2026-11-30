@@ -380,7 +380,7 @@ describe("Fold join setting in the menus", function()
     it("has no duplicate fold-removal control in advanced settings", function()
         local menu_items = {}
         MainMenu.addToMainMenu({ settings = Settings.withDefaults({}) }, menu_items)
-        for _, item in ipairs(menu_items.panels_plus.sub_item_table) do
+        for _, item in ipairs(menu_items.panels_plus_settings.sub_item_table) do
             assert.is_false(item.text == "Remove the fold line from double-page spreads")
         end
     end)

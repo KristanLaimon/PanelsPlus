@@ -49,8 +49,10 @@ return function(ViewerController)
                         if interval then
                             self.settings.panel_refresh_interval = interval
                         end
-                        viewer.panel_refresh_settings = self.settings
-                        viewer._panel_refresh_count = 0
+                        if viewer then
+                            viewer.panel_refresh_settings = self.settings
+                            viewer._panel_refresh_count = 0
+                        end
                         self:saveSettings()
                         menu.close_callback = nil
                         UIManager:close(menu)
@@ -89,7 +91,9 @@ return function(ViewerController)
                 .. _("Refresh on full page change"),
             callback = function()
                 self.settings.panel_refresh_on_page_change = self.settings.panel_refresh_on_page_change == false
-                viewer.panel_refresh_settings = self.settings
+                if viewer then
+                    viewer.panel_refresh_settings = self.settings
+                end
                 self:saveSettings()
                 menu.close_callback = nil
                 UIManager:close(menu)
@@ -101,7 +105,9 @@ return function(ViewerController)
             item_table = items,
             close_callback = function()
                 UIManager:close(menu)
-                self:showMoreConfigMenu(viewer, parent_page)
+                if viewer then
+                    self:showMoreConfigMenu(viewer, parent_page)
+                end
             end,
         })
         UIManager:show(menu)

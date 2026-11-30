@@ -6,6 +6,20 @@ local ViewerController = require("src.viewer_controller")
 local UIManager = require("ui/uimanager")
 
 describe("Panel refresh cadence", function()
+    it("saves refresh settings without an open viewer", function()
+        local saves = 0
+        local controller = setmetatable({
+            settings = Settings.withDefaults({}),
+            saveSettings = function()
+                saves = saves + 1
+            end,
+        }, { __index = ViewerController })
+        controller:showPanelRefreshSettings(nil)
+        UIManager._last_shown.item_table[2].callback()
+        assert.equals("every", controller.settings.panel_refresh_mode)
+        assert.equals(1, saves)
+        UIManager._last_shown.close_callback()
+    end)
     it("defaults new installations to KOReader while preserving saved choices", function()
         assert.equals("koreader", Settings.withDefaults({}).panel_refresh_mode)
         assert.equals("interval", Settings.withDefaults({ panel_refresh_mode = "interval" }).panel_refresh_mode)
