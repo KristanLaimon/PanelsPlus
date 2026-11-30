@@ -27,7 +27,7 @@ local rolled_back = false
 local function readVersion(path)
     local file = io.open(path, "rb")
     if file then
-        local version = file:read(96)
+        local version = file:read(256)
         file:close()
         return version
     end
@@ -115,7 +115,11 @@ end
 
 local function loadPlugin()
     local meta = dofile(plugin .. "/_meta.lua")
-    version = version or (meta.version and "v" .. meta.version) or _("update")
+    local development = readVersion(plugin .. "/data/development-build")
+    version = version
+        or (development and development:match("^[^\n]+\n([0-9a-f]+)\n"))
+        or (meta.version and "v" .. meta.version)
+        or _("update")
     local class = dofile(main)
     assert(type(class) == "table" and type(class.new) == "function" and not class.disabled, "Invalid Panels+ plugin")
     return class

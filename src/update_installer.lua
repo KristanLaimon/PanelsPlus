@@ -12,6 +12,7 @@ SPDX-License-Identifier: MIT
 local _ = require("gettext")
 local lfs = require("libs/libkoreader-lfs")
 local ffiutil = require("ffi/util")
+local Channel = require("src.update_channel")
 
 local Installer = {}
 local releases_url = "https://github.com/KristanLaimon/PanelsPlus/releases"
@@ -204,7 +205,8 @@ local function unpack(zip, package_dir, version, with_ocr)
         local file = assert(io.open(package_dir .. "/_meta.lua", "rb"))
         local metadata = file:read("*a")
         file:close()
-        assert(metadata:match('version%s*=%s*"([^"]+)"') == version, "Wrong package version")
+        local package_version = metadata:match('version%s*=%s*"([^"]+)"')
+        assert(package_version and (not version or package_version == version), "Wrong package version")
         for _, language in ipairs({ "eng", "spa" }) do
             local model = seen["data/ocr/" .. language .. "_fast.traineddata"] == "file"
             assert(model == with_ocr, "Wrong OCR edition")
@@ -217,12 +219,22 @@ local function unpack(zip, package_dir, version, with_ocr)
     return ok
 end
 
-function Installer.prepare(stage, tag, with_ocr)
-    local version = tag:match("^v?(%d+%.%d+%.%d+)$")
-    if not version then
-        return _("Invalid Panels+ release version.")
+function Installer.prepare(stage, revision, with_ocr, branch)
+    local tag, asset, version
+    if branch then
+        if not Channel.validBranch(branch) or not Channel.validCommit(revision) then
+            return _("Invalid Panels+ development build.")
+        end
+        tag = Channel.release_tag
+        asset = Channel.assetName(revision, with_ocr)
+    else
+        version = revision:match("^v?(%d+%.%d+%.%d+)$")
+        if not version then
+            return _("Invalid Panels+ release version.")
+        end
+        tag = revision
+        asset = with_ocr and "panelsplus_with_ocrmodels.koplugin.zip" or "panels_plus.koplugin.zip"
     end
-    local asset = with_ocr and "panelsplus_with_ocrmodels.koplugin.zip" or "panels_plus.koplugin.zip"
     local url = releases_url .. "/download/" .. tag .. "/" .. asset
     local zip = stage .. "/update.zip"
     local command = require("util").shell_escape({
@@ -260,7 +272,14 @@ function Installer.prepare(stage, tag, with_ocr)
     if not unpacked then
         return _("The downloaded Panels+ package could not be verified or unpacked.")
     end
-    local boot_ready, err = pcall(prepareBoot, stage .. "/package", tag)
+    local package_dir = stage .. "/package"
+    if branch then
+        local built_branch, built_revision = Channel.installed(package_dir)
+        if built_branch ~= branch or built_revision ~= revision then
+            return _("The downloaded package does not match the requested development build.")
+        end
+    end
+    local boot_ready, err = pcall(prepareBoot, package_dir, revision)
     if not boot_ready then
         require("logger").warn("Panels+ could not prepare update recovery", err)
         return _("Could not prepare recovery for the Panels+ update.")
@@ -275,6 +294,31 @@ function Installer.finish(plugin, stage)
     if lfs.symlinkattributes(older) then
         Installer.clean(stage)
         return nil, _("Could not rotate the Panels+ backup. Restart KOReader and try again.")
+    end
+    if
+        Channel.installed(plugin)
+        and lfs.symlinkattributes(previous, "mode") == "directory"
+        and not Channel.installed(previous)
+    then
+        local current = stage .. "/previous-development"
+        if not os.rename(plugin, current) then
+            Installer.clean(stage)
+            return nil, _("Could not move the previous Panels+ installation.")
+        end
+        if not os.rename(stage .. "/package", plugin) then
+            if not os.rename(current, plugin) then
+                unlockStage(root)
+                return nil,
+                    ffiutil.template(
+                        _("Could not restore the previous Panels+ installation. It is saved in %1."),
+                        current
+                    )
+            end
+            Installer.clean(stage)
+            return nil, _("Could not replace the Panels+ installation.")
+        end
+        Installer.clean(stage)
+        return true
     end
     local had_backup = lfs.symlinkattributes(previous, "mode") == "directory"
     if lfs.symlinkattributes(previous) and (not had_backup or not os.rename(previous, older)) then

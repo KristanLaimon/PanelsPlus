@@ -25,18 +25,20 @@ local function updateMenu()
 end
 
 describe("Panels+ Updates menu", function()
-    it("reports stable release availability, failures, and cancellable progress", function()
+    it("routes stable and nightly checks, edition selection, and resetting to stable", function()
         local installed = dofile("_meta.lua").version
         local major = tonumber(installed:match("^%d+"))
         local newer = string.format("v%d.0.0", major + 1)
         local older = string.format("v%d.0.0", major - 1)
         local body, status, cancelled, request_failed
-        local currently_bundled, chosen_tag, chosen_ocr
-        local releases_url = "https://api.github.com/repos/KristanLaimon/PanelsPlus/releases/latest"
+        local currently_bundled, chosen_tag, chosen_ocr, chosen_branch
+        local releases_api = "https://api.github.com/repos/KristanLaimon/PanelsPlus/releases/"
+        local route = "latest"
         local function release(tag, prerelease)
             return string.format('{"tag_name":"%s","draft":false,"prerelease":%s}', tag, tostring(prerelease))
         end
-        local callback = updateMenu()[1].callback
+        local menu = updateMenu()
+        local callback = menu[1].callback
         withModules({
             ["ui/widget/buttondialog"] = require("ui/widget/confirmbox"),
             ["src._wordfinder"] = {
@@ -48,8 +50,8 @@ describe("Panels+ Updates menu", function()
                 begin = function()
                     return "/plugin", "/stage"
                 end,
-                prepare = function(_, tag, with_ocr)
-                    chosen_tag, chosen_ocr = tag, with_ocr
+                prepare = function(_, tag, with_ocr, branch)
+                    chosen_tag, chosen_ocr, chosen_branch = tag, with_ocr, branch
                     return "Could not prepare the update."
                 end,
                 clean = function() end,
@@ -94,7 +96,7 @@ describe("Panels+ Updates menu", function()
             },
             ["socket.http"] = {
                 request = function(options)
-                    assert.equals(releases_url, options.url)
+                    assert.equals(releases_api .. route, options.url)
                     if request_failed then
                         return nil, "timeout"
                     end
@@ -148,6 +150,66 @@ describe("Panels+ Updates menu", function()
             cancelled = true
             callback()
             assert.equals(last_message, UIManager._last_shown)
+
+            local developer = menu[4].sub_item_table
+            local original_settings = G_reader_settings
+            local saved_branch
+            G_reader_settings = {
+                readSetting = function()
+                    return saved_branch
+                end,
+                saveSetting = function(_, _, branch)
+                    saved_branch = branch
+                end,
+            }
+            local ok, err = pcall(function()
+                assert.equals("Development branch: main-nightly", developer[1].text_func())
+                developer[1].callback()
+                local input = UIManager._last_shown
+                input._test_input = " feature/test "
+                input.buttons[1][2].callback()
+                assert.equals("Development branch: feature/test", developer[1].text_func())
+
+                cancelled, request_failed, route = false, false, "tags/nightly"
+                status, body = 404, "{}"
+                developer[2].callback()
+                assert.equals("No development build has been published for feature/test.", UIManager._last_shown.text)
+
+                local commit = string.rep("a", 40)
+                status = 200
+                body = '{"draft":false,"prerelease":true,"body":"Panels+ development commit: '
+                    .. commit
+                    .. '\\nPanels+ development branch: feature/test\\n", "assets":['
+                    .. '{"name":"panels_plus-'
+                    .. commit
+                    .. '.koplugin.zip","state":"uploaded"},'
+                    .. '{"name":"panelsplus_with_ocrmodels-'
+                    .. commit
+                    .. '.koplugin.zip","state":"uploaded"}]}'
+                developer[2].callback()
+                local offer = UIManager._last_shown
+                assert.is_true(offer.text:find("feature/test @ aaaaaaa", 1, true) ~= nil)
+                offer.ok_callback()
+                UIManager._last_shown.buttons[2][2].callback()
+                assert.equals(commit, chosen_tag)
+                assert.equals("feature/test", chosen_branch)
+                assert.is_true(chosen_ocr)
+
+                route, body = "latest", release(older, false)
+                developer[3].callback()
+                local reset = UIManager._last_shown
+                assert.equals("Reset Panels+ to the latest stable release, " .. older .. "?", reset.text)
+                reset.ok_callback()
+                UIManager._last_shown.buttons[2][1].callback()
+                assert.equals(older, chosen_tag)
+                assert.is_nil(chosen_branch)
+                assert.is_false(chosen_ocr)
+                assert.equals("Installed: " .. installed .. " (Stable)", developer[4].text_func())
+            end)
+            G_reader_settings = original_settings
+            if not ok then
+                error(err, 0)
+            end
         end)
     end)
 

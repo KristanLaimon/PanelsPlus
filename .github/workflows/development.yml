@@ -1,0 +1,82 @@
+name: Publish nightly packages
+
+on:
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: panelsplus-nightly
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'KristanLaimon/PanelsPlus' && github.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'main-nightly' || github.ref_name }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Build both plugin editions
+        env:
+          NIGHTLY_BRANCH: ${{ github.event_name == 'schedule' && 'main-nightly' || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$NIGHTLY_BRANCH" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_./-]{0,119}$ ]]; then
+            echo "Unsupported development branch name" >&2
+            exit 1
+          fi
+          sha=$(git rev-parse HEAD)
+          name=$(git describe --always --tags --long --match 'v[0-9]*.[0-9]*.[0-9]*' --exclude '*-*' HEAD)
+          printf '%s\n' "$NIGHTLY_BRANCH" "$sha" "$name" > data/development-build
+          ./build.sh
+
+      - name: Publish packages for this branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          mapfile -t build < data/development-build
+          branch="${build[0]}"
+          sha="${build[1]}"
+          name="${build[2]}"
+          release_tag="nightly"
+          vanilla="panels_plus-$sha.koplugin.zip"
+          ocr="panelsplus_with_ocrmodels-$sha.koplugin.zip"
+          cp dist/zips/panels_plus.koplugin.zip "$vanilla"
+          cp dist/zips/panelsplus_with_ocrmodels.koplugin.zip "$ocr"
+          notes=$(mktemp)
+          printf 'Panels+ development commit: %s\nPanels+ development branch: %s\n\nBuild: `%s`\n\n[View the source commit](https://github.com/%s/commit/%s).\n' \
+            "$sha" "$branch" "$name" "$GITHUB_REPOSITORY" "$sha" > "$notes"
+
+          if gh release view "$release_tag" >/dev/null 2>&1; then
+            release=$(gh release view "$release_tag" --json body,assets,isDraft,isPrerelease)
+            if jq -e --rawfile notes "$notes" --arg vanilla "$vanilla" --arg ocr "$ocr" '
+              .isDraft == false and .isPrerelease == true
+              and ((.body | rtrimstr("\n")) == ($notes | rtrimstr("\n")))
+              and ([.assets[].name] | index($vanilla) != null and index($ocr) != null)
+            ' <<< "$release" >/dev/null; then
+              gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$release_tag" -f sha="$sha" -F force=true >/dev/null
+              exit 0
+            fi
+
+            gh release upload "$release_tag" "$vanilla" "$ocr" --clobber
+            gh release edit "$release_tag" --notes-file "$notes" --prerelease --latest=false --draft=false
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$release_tag" -f sha="$sha" -F force=true >/dev/null
+            jq -r --arg vanilla "$vanilla" --arg ocr "$ocr" '
+              .assets[].name | select(test("^(panels_plus|panelsplus_with_ocrmodels)-[a-f0-9]{40}\\.koplugin\\.zip$"))
+              | select(. != $vanilla and . != $ocr)
+            ' <<< "$release" | while IFS= read -r asset; do
+              gh release delete-asset "$release_tag" "$asset" --yes
+            done
+          else
+            gh release create "$release_tag" "$vanilla" "$ocr" --target "$sha" \
+              --prerelease --latest=false --title "Panels+ nightly" --notes-file "$notes"
+          fi

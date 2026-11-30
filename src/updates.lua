@@ -10,10 +10,11 @@ License: MIT; see the repository LICENSE file.
 SPDX-License-Identifier: MIT
 ]]
 local _ = require("gettext")
+local Channel = require("src.update_channel")
 
 local Updates = {}
 local plugin_dir = debug.getinfo(1, "S").source:match("^@(.*)/src/updates%.lua$") or "."
-local latest_release_url = "https://api.github.com/repos/KristanLaimon/PanelsPlus/releases/latest"
+local releases_api = "https://api.github.com/repos/KristanLaimon/PanelsPlus/releases/"
 local max_release_bytes = 1024 * 1024
 local update_pending_restart = false
 local startup_cleanup_done = false
@@ -41,14 +42,14 @@ local function versionParts(version)
     end
 end
 
-local function fetchStableVersion()
+local function fetchRelease(route)
     local http = require("socket.http")
     local socketutil = require("socketutil")
     local body, size = {}, 0
     socketutil:set_timeout()
     local collect = socketutil.table_sink(body)
     local ok, received, status = pcall(http.request, {
-        url = latest_release_url,
+        url = releases_api .. route,
         headers = { ["User-Agent"] = "KOReader-PanelsPlus", Accept = "application/vnd.github+json" },
         redirect = false,
         sink = function(chunk, err)
@@ -62,16 +63,58 @@ local function fetchStableVersion()
         end,
     })
     socketutil:reset_timeout()
+    if ok and status == 404 then
+        return nil, 404
+    end
     if not ok or not received or status ~= 200 then
         return
     end
 
     local decoded, release = pcall(require("json").decode, table.concat(body))
-    if decoded and type(release) == "table" and release.draft == false and release.prerelease == false then
+    if decoded and type(release) == "table" and release.draft == false then
+        return release
+    end
+end
+
+local function fetchStableVersion()
+    local release = fetchRelease("latest")
+    if release and release.prerelease == false then
         local _, _, _, suffix = versionParts(release.tag_name)
         if suffix == "" then
             return release.tag_name
         end
+    end
+end
+
+local function fetchDevelopmentRevision(branch)
+    local release, status = fetchRelease("tags/" .. Channel.release_tag)
+    if status == 404 then
+        return "missing"
+    end
+    if
+        not release
+        or release.prerelease ~= true
+        or type(release.body) ~= "string"
+        or type(release.assets) ~= "table"
+    then
+        return
+    end
+    local commit, published_branch =
+        release.body:match("^Panels%+ development commit: ([0-9a-f]+)\r?\nPanels%+ development branch: ([^\r\n]+)\r?\n")
+    if not Channel.validCommit(commit) or not Channel.validBranch(published_branch) then
+        return
+    end
+    if published_branch ~= branch then
+        return "missing"
+    end
+    local assets = {}
+    for _, asset in ipairs(release.assets) do
+        if type(asset) == "table" and type(asset.name) == "string" and asset.state == "uploaded" then
+            assets[asset.name] = true
+        end
+    end
+    if assets[Channel.assetName(commit, false)] and assets[Channel.assetName(commit, true)] then
+        return commit
     end
 end
 
@@ -97,7 +140,11 @@ local function wasRejected(stable)
     end
 end
 
-local function installEdition(stable, with_ocr)
+local function displayRevision(revision, branch)
+    return branch and (branch .. " @ " .. revision:sub(1, 7)) or revision
+end
+
+local function installEdition(revision, with_ocr, branch)
     local Installer = require("src.update_installer")
     local UIManager = require("ui/uimanager")
     local T = require("ffi/util").template
@@ -111,7 +158,7 @@ local function installEdition(stable, with_ocr)
     local Trapper = require("ui/trapper")
     Trapper:wrap(function()
         local completed, result = Trapper:dismissableRunInSubprocess(function()
-            return Installer.prepare(stage, stable, with_ocr)
+            return Installer.prepare(stage, revision, with_ocr, branch)
         end, _("Downloading and preparing update…"), true)
         if not completed then
             Installer.clean(stage)
@@ -129,11 +176,11 @@ local function installEdition(stable, with_ocr)
             return
         end
         update_pending_restart = true
-        UIManager:askForRestart(T(_("Panels+ %1 was installed."), stable))
+        UIManager:askForRestart(T(_("Panels+ %1 was installed."), displayRevision(revision, branch)))
     end)
 end
 
-local function showEditions(stable)
+local function showEditions(revision, branch)
     local ButtonDialog = require("ui/widget/buttondialog")
     local UIManager = require("ui/uimanager")
     local T = require("ffi/util").template
@@ -149,7 +196,7 @@ local function showEditions(stable)
         local function choose()
             UIManager:close(dialog)
             require("ui/network/manager"):runWhenConnected(function()
-                installEdition(stable, edition.with_ocr)
+                installEdition(revision, edition.with_ocr, branch)
             end)
         end
         icons[index] = { icon = edition.icon, icon_width = icon_size, icon_height = icon_size, callback = choose }
@@ -160,7 +207,7 @@ local function showEditions(stable)
         }
     end
     dialog = ButtonDialog:new({
-        title = T(_("Which edition of Panels+ %1 do you want to install?"), stable),
+        title = T(_("Which edition of Panels+ %1 do you want to install?"), displayRevision(revision, branch)),
         title_align = "center",
         buttons = {
             icons,
@@ -178,54 +225,161 @@ local function showEditions(stable)
     UIManager:show(dialog)
 end
 
-local function offerUpdate(stable)
+local function offerUpdate(revision, branch, reset)
     local T = require("ffi/util").template
+    local text = _("Panels+ %1 is available.\n\nWould you like to update?")
+    if reset then
+        text = _("Reset Panels+ to the latest stable release, %1?")
+    elseif branch then
+        text = _("A Panels+ development build is available.\n\n%1\n\nWould you like to install it?")
+    end
     require("ui/uimanager"):show(require("ui/widget/confirmbox"):new({
-        text = T(_("Panels+ %1 is available.\n\nWould you like to update?"), stable),
-        ok_text = _("Update…"),
+        text = T(text, displayRevision(revision, branch)),
+        ok_text = reset and _("Reset…") or _("Update…"),
         ok_callback = function()
-            showEditions(stable)
+            showEditions(revision, branch)
         end,
     }))
 end
 
-function Updates.check()
+local function checkRemote(fetch, onComplete)
     if update_pending_restart then
         require("ui/uimanager"):askForRestart(_("The Panels+ update is ready."))
         return
     end
-    local installed = dofile(plugin_dir .. "/_meta.lua").version
-    local check_failed = _("Could not check for updates.")
-    if not versionParts(installed) then
-        showMessage(check_failed)
-        return
-    end
-
     local NetworkMgr = require("ui/network/manager")
     local Trapper = require("ui/trapper")
-    local T = require("ffi/util").template
     NetworkMgr:runWhenConnected(function()
         Trapper:wrap(function()
-            local completed, stable =
-                Trapper:dismissableRunInSubprocess(fetchStableVersion, _("Checking for updates…"), true)
-            if not completed then
-                return
-            end
-            if not stable then
-                showMessage(check_failed)
-            elseif isNewer(stable, installed) then
-                if wasRejected(stable) then
-                    showMessage(
-                        T(_("Panels+ %1 failed to start on this device. Please wait for a newer release."), stable)
-                    )
-                else
-                    offerUpdate(stable)
-                end
-            else
-                showMessage(T(_("Panels+ is up to date.\n\nInstalled version: %1"), installed))
+            local completed, result = Trapper:dismissableRunInSubprocess(fetch, _("Checking for updates…"), true)
+            if completed then
+                onComplete(result)
             end
         end)
     end)
+end
+
+local function offerIfUsable(revision, branch, reset)
+    if wasRejected(revision) then
+        local T = require("ffi/util").template
+        showMessage(
+            T(
+                _("Panels+ %1 failed to start on this device. Please wait for a newer release."),
+                displayRevision(revision, branch)
+            )
+        )
+    else
+        offerUpdate(revision, branch, reset)
+    end
+end
+
+local function checkStable(reset)
+    local installed = dofile(plugin_dir .. "/_meta.lua").version
+    local check_failed = _("Could not check for updates.")
+    if not reset and not versionParts(installed) then
+        showMessage(check_failed)
+        return
+    end
+    checkRemote(fetchStableVersion, function(stable)
+        if not stable then
+            showMessage(check_failed)
+        elseif reset or isNewer(stable, installed) then
+            offerIfUsable(stable, nil, reset)
+        else
+            local T = require("ffi/util").template
+            showMessage(T(_("Panels+ is up to date.\n\nInstalled version: %1"), installed))
+        end
+    end)
+end
+
+function Updates.check()
+    checkStable(false)
+end
+
+function Updates.resetStable()
+    checkStable(true)
+end
+
+local branch_setting = "panelsplus_development_branch"
+
+local function selectedBranch()
+    local branch = G_reader_settings:readSetting(branch_setting)
+    return Channel.validBranch(branch) and branch or Channel.default_branch
+end
+
+function Updates.branchText()
+    return require("ffi/util").template(_("Development branch: %1"), selectedBranch())
+end
+
+function Updates.chooseBranch(menu)
+    local UIManager = require("ui/uimanager")
+    local dialog
+    dialog = require("ui/widget/inputdialog"):new({
+        title = _("Development branch"),
+        input = selectedBranch(),
+        buttons = {
+            {
+                {
+                    text = _("Cancel"),
+                    callback = function()
+                        UIManager:close(dialog)
+                    end,
+                },
+                {
+                    text = _("Save"),
+                    callback = function()
+                        local branch = dialog:getInputText():match("^%s*(.-)%s*$")
+                        if branch == "" then
+                            branch = Channel.default_branch
+                        end
+                        if not Channel.validBranch(branch) then
+                            showMessage(_("Enter a valid Git branch name."))
+                            return
+                        end
+                        G_reader_settings:saveSetting(branch_setting, branch)
+                        UIManager:close(dialog)
+                        if menu then
+                            menu:updateItems()
+                        end
+                    end,
+                },
+            },
+        },
+    })
+    UIManager:show(dialog)
+    dialog:onShowKeyboard()
+end
+
+function Updates.checkDevelopment()
+    local branch = selectedBranch()
+    local installed_branch, installed_revision = Channel.installed(plugin_dir)
+    local T = require("ffi/util").template
+    checkRemote(function()
+        return fetchDevelopmentRevision(branch)
+    end, function(revision)
+        if revision == "missing" then
+            showMessage(T(_("No development build has been published for %1."), branch))
+        elseif not revision then
+            showMessage(T(_("Could not check development updates for %1."), branch))
+        elseif installed_branch == branch and installed_revision == revision then
+            showMessage(
+                T(_("Panels+ development build is up to date.\n\nInstalled: %1"), displayRevision(revision, branch))
+            )
+        else
+            offerIfUsable(revision, branch)
+        end
+    end)
+end
+
+function Updates.installedText()
+    local version = dofile(plugin_dir .. "/_meta.lua").version
+    local branch, revision, build_name = Channel.installed(plugin_dir)
+    local T = require("ffi/util").template
+    if revision then
+        return T(_("Installed: %1 (Development, %2)"), build_name, branch)
+    end
+    local suffix = select(4, versionParts(version))
+    return T(_("Installed: %1 (%2)"), version, suffix == "" and _("Stable") or _("Development"))
 end
 
 function Updates.showChangelog()

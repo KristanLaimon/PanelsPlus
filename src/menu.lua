@@ -657,10 +657,10 @@ function Menu:addToMainMenu(menu_items)
             {
                 text = _("Developer updates"),
                 sub_item_table = {
-                    { text = _("Development branch"), callback = function() end },
-                    { text = _("Check for updates"), callback = function() end },
-                    { text = "\xEE\xB6\x8F  " .. _("Reset to latest stable release"), callback = function() end },
-                    { text = _("Installed: —"), enabled = false },
+                    { text_func = Updates.branchText, callback = Updates.chooseBranch, keep_menu_open = true },
+                    { text = _("Check for updates"), callback = Updates.checkDevelopment },
+                    { text = "\xEE\xB6\x8F  " .. _("Reset to latest stable release"), callback = Updates.resetStable },
+                    { text_func = Updates.installedText, enabled = false },
                 },
             },
         },
