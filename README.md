@@ -40,7 +40,7 @@
   </tr>
 </table>
 
-<!-- > Development packages are published in the [Nightly prerelease](https://github.com/KristanLaimon/PanelsPlus/releases/tag/nightly). In KOReader, use **Panels+ → Updates → Developer updates** to install the latest published nightly or return to stable.  (This wil be uncommented in next release)-->
+<!-- > Development packages are published in the [Nightly prerelease](https://github.com/KristanLaimon/PanelsPlus/releases/tag/nightly). In KOReader, open **Panels+ → Releases** to check the latest nightly or return to stable.  (This wil be uncommented in next release)-->
 
 > Panels+ has an official website!. Here: https://www.panelsplus.site/ | Warning: This is the only official page, any other page aren't from official Panels+ devs and could be malicious.
 

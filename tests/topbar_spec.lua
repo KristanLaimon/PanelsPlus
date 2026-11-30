@@ -23,7 +23,7 @@ describe("Panels+ top menu", function()
                 assert.equals("panelsplus.tab", items.panels_plus_tab.icon)
                 assert.equals("panels_plus_toggle", order.panels_plus_tab[1])
                 assert.is_true(items[order.panels_plus_tab[7]].text:find("Settings", 1, true) ~= nil)
-                assert.is_true(items[order.panels_plus_tab[9]].text:find("Updates", 1, true) ~= nil)
+                assert.equals(items.panels_plus_updates, items[order.panels_plus_tab[9]])
                 assert.equals("About", items[order.panels_plus_tab[10]].text)
             end
             package.loaded[module] = original

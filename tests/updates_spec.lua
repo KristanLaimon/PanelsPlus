@@ -21,7 +21,7 @@ end
 local function updateMenu()
     local items = {}
     Menu.addToMainMenu({ settings = Settings.withDefaults({}) }, items)
-    return items.panels_plus_updates.sub_item_table
+    return items.panels_plus_updates
 end
 
 describe("Panels+ Updates menu", function()
@@ -37,8 +37,10 @@ describe("Panels+ Updates menu", function()
         local function release(tag, prerelease)
             return string.format('{"tag_name":"%s","draft":false,"prerelease":%s}', tag, tostring(prerelease))
         end
-        local menu = updateMenu()
-        local callback = menu[1].callback
+        local releases = updateMenu()
+        local menu = releases.sub_item_table
+        local stable, nightly, changelog = menu[1], menu[2], menu[3]
+        local callback = stable.sub_item_table[1].callback
         withModules({
             ["ui/widget/buttondialog"] = require("ui/widget/confirmbox"),
             ["src._wordfinder"] = {
@@ -105,6 +107,17 @@ describe("Panels+ Updates menu", function()
                 end,
             },
         }, function()
+            assert.is_true(
+                releases.text_func():find("Releases | Current v" .. installed .. " (Stable)", 1, true) ~= nil
+            )
+            assert.equals("Stable Builds", stable.text)
+            assert.equals("Check for a stable update", stable.sub_item_table[1].text)
+            assert.equals("Return to stable…", stable.sub_item_table[2].text)
+            assert.equals("Update alerts on wake", stable.sub_item_table[3].text)
+            assert.is_false(stable.sub_item_table[3].enabled)
+            assert.equals("Nightly Builds", nightly.text)
+            assert.equals("Check latest nightly", nightly.sub_item_table[1].text)
+            assert.equals("Read the changelog", changelog.text)
             status = 200
             body = release(newer, false)
             for _, has_models in ipairs({ true, false }) do
@@ -151,7 +164,7 @@ describe("Panels+ Updates menu", function()
             callback()
             assert.equals(last_message, UIManager._last_shown)
 
-            local developer = menu[4].sub_item_table
+            local developer = nightly.sub_item_table
             local original_settings = G_reader_settings
             local saved_branch
             G_reader_settings = {
@@ -163,16 +176,16 @@ describe("Panels+ Updates menu", function()
                 end,
             }
             local ok, err = pcall(function()
-                assert.equals("Development branch: main-nightly", developer[1].text_func())
-                developer[1].callback()
+                assert.equals("Track branch · main-nightly", developer[2].text_func())
+                developer[2].callback()
                 local input = UIManager._last_shown
                 input._test_input = " feature/test "
                 input.buttons[1][2].callback()
-                assert.equals("Development branch: feature/test", developer[1].text_func())
+                assert.equals("Track branch · feature/test", developer[2].text_func())
 
                 cancelled, request_failed, route = false, false, "tags/nightly"
                 status, body = 404, "{}"
-                developer[2].callback()
+                developer[1].callback()
                 assert.equals("No development build has been published for feature/test.", UIManager._last_shown.text)
 
                 local commit = string.rep("a", 40)
@@ -186,7 +199,7 @@ describe("Panels+ Updates menu", function()
                     .. '{"name":"panelsplus_with_ocrmodels-'
                     .. commit
                     .. '.koplugin.zip","state":"uploaded"}]}'
-                developer[2].callback()
+                developer[1].callback()
                 local offer = UIManager._last_shown
                 assert.is_true(offer.text:find("feature/test @ aaaaaaa", 1, true) ~= nil)
                 offer.ok_callback()
@@ -196,7 +209,7 @@ describe("Panels+ Updates menu", function()
                 assert.is_true(chosen_ocr)
 
                 route, body = "latest", release(older, false)
-                developer[3].callback()
+                stable.sub_item_table[2].callback()
                 local reset = UIManager._last_shown
                 assert.equals("Reset Panels+ to the latest stable release, " .. older .. "?", reset.text)
                 reset.ok_callback()
@@ -204,7 +217,6 @@ describe("Panels+ Updates menu", function()
                 assert.equals(older, chosen_tag)
                 assert.is_nil(chosen_branch)
                 assert.is_false(chosen_ocr)
-                assert.equals("Installed: " .. installed .. " (Stable)", developer[4].text_func())
             end)
             G_reader_settings = original_settings
             if not ok then
@@ -214,13 +226,52 @@ describe("Panels+ Updates menu", function()
     end)
 
     it("opens the bundled changelog in KOReader's text viewer offline", function()
-        local callback = updateMenu()[2].callback
-        withModules({ ["ui/widget/textviewer"] = require("ui/widget/infomessage") }, function()
+        local callback = updateMenu().sub_item_table[3].callback
+        local viewer = require("ui/widget/infomessage")
+        withModules({ ["ui/widget/textviewer"] = viewer }, function()
             callback()
             local changelog = UIManager._last_shown
             assert.equals("Panels+ Changelog", changelog.title)
-            assert.equals("md", changelog.text_format)
+            assert.is_nil(changelog.text_format)
             assert.is_true(changelog.text:find("# Changelog", 1, true) == 1)
+        end)
+        local applied_fonts, scroll_reset
+        withModules({
+            ["ui/widget/textviewer"] = {
+                html_text_formats = { md = true },
+                init = function(instance)
+                    instance.scroll_widget = {
+                        css = "body { margin: 0; }",
+                        resetScroll = function()
+                            scroll_reset = true
+                        end,
+                        htmlbox_widget = {
+                            free = function() end,
+                            setContent = function(_, _, css, _, _, _, font_dir)
+                                assert.equals("fonts/noto", font_dir)
+                                applied_fonts = css
+                            end,
+                        },
+                    }
+                end,
+                extend = function(_, subclass)
+                    function subclass:new(instance)
+                        self.init(instance)
+                        return instance
+                    end
+                    return subclass
+                end,
+            },
+            ["libs/libkoreader-lfs"] = {
+                attributes = function()
+                    return "file"
+                end,
+            },
+        }, function()
+            callback()
+            assert.equals("md", UIManager._last_shown.text_format)
+            assert.is_true(applied_fonts:find("NotoSans-Regular.ttf", 1, true) ~= nil)
+            assert.is_true(scroll_reset)
         end)
     end)
 end)

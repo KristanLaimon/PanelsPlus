@@ -18,6 +18,7 @@ local releases_api = "https://api.github.com/repos/KristanLaimon/PanelsPlus/rele
 local max_release_bytes = 1024 * 1024
 local update_pending_restart = false
 local startup_cleanup_done = false
+local running_version, running_channel
 
 function Updates.recover()
     if startup_cleanup_done then
@@ -39,6 +40,20 @@ end
 local function versionParts(version)
     if type(version) == "string" then
         return version:match("^v?(%d+)%.(%d+)%.(%d+)(.*)$")
+    end
+end
+
+local function rememberRunningRelease()
+    if running_version then
+        return
+    end
+    local version = dofile(plugin_dir .. "/_meta.lua").version
+    local _, _, build_name = Channel.installed(plugin_dir)
+    if build_name then
+        running_version, running_channel = build_name, "nightly"
+    else
+        running_version = version:sub(1, 1) == "v" and version or "v" .. version
+        running_channel = select(4, versionParts(version)) == "" and "stable" or "development"
     end
 end
 
@@ -170,6 +185,7 @@ local function installEdition(revision, with_ocr, branch)
             return
         end
 
+        rememberRunningRelease()
         local installed, err = Installer.finish(plugin, stage)
         if not installed then
             showMessage(err)
@@ -308,14 +324,14 @@ local function selectedBranch()
 end
 
 function Updates.branchText()
-    return require("ffi/util").template(_("Development branch: %1"), selectedBranch())
+    return require("ffi/util").template(_("Track branch · %1"), selectedBranch())
 end
 
 function Updates.chooseBranch(menu)
     local UIManager = require("ui/uimanager")
     local dialog
     dialog = require("ui/widget/inputdialog"):new({
-        title = _("Development branch"),
+        title = _("Track branch"),
         input = selectedBranch(),
         buttons = {
             {
@@ -371,15 +387,37 @@ function Updates.checkDevelopment()
     end)
 end
 
-function Updates.installedText()
-    local version = dofile(plugin_dir .. "/_meta.lua").version
-    local branch, revision, build_name = Channel.installed(plugin_dir)
+function Updates.releasesText()
+    rememberRunningRelease()
     local T = require("ffi/util").template
-    if revision then
-        return T(_("Installed: %1 (Development, %2)"), build_name, branch)
+    local channel = running_channel == "nightly" and _("Nightly")
+        or running_channel == "stable" and _("Stable")
+        or _("Development")
+    return T(_("Releases | Current %1 (%2)"), running_version, channel)
+end
+
+local function useInterfaceFont(viewer)
+    if viewer.is_txt or viewer.monospace_font then
+        return
     end
-    local suffix = select(4, versionParts(version))
-    return T(_("Installed: %1 (%2)"), version, suffix == "" and _("Stable") or _("Development"))
+    local font_dir = "fonts/noto"
+    if require("libs/libkoreader-lfs").attributes(font_dir .. "/NotoSans-Regular.ttf", "mode") ~= "file" then
+        return
+    end
+    local scroll = viewer.scroll_widget
+    local box = scroll.htmlbox_widget
+    -- MuPDF needs the font files in its resource directory to load them for HTML.
+    local css = scroll.css
+        .. [[
+        @font-face { font-family: changelog; src: url("NotoSans-Regular.ttf"); }
+        @font-face { font-family: changelog; src: url("NotoSans-Bold.ttf"); font-weight: bold; }
+        @font-face { font-family: changelog; src: url("NotoSans-Italic.ttf"); font-style: italic; }
+        @font-face { font-family: changelog; src: url("NotoSans-BoldItalic.ttf"); font-weight: bold; font-style: italic; }
+        body { font-family: changelog; }
+    ]]
+    box:free()
+    box:setContent(scroll.html_body, css, scroll.default_font_size, scroll.is_xhtml, nil, font_dir)
+    scroll:resetScroll()
 end
 
 function Updates.showChangelog()
@@ -393,10 +431,21 @@ function Updates.showChangelog()
         showMessage(_("Could not read the Panels+ changelog."))
         return
     end
-    require("ui/uimanager"):show(require("ui/widget/textviewer"):new({
+    local TextViewer = require("ui/widget/textviewer")
+    local supports_markdown = TextViewer.html_text_formats and TextViewer.html_text_formats.md
+    if supports_markdown then
+        local BaseViewer = TextViewer
+        TextViewer = BaseViewer:extend({
+            init = function(self, reinit)
+                BaseViewer.init(self, reinit)
+                useInterfaceFont(self)
+            end,
+        })
+    end
+    require("ui/uimanager"):show(TextViewer:new({
         title = _("Panels+ Changelog"),
         text = changelog,
-        text_format = "md",
+        text_format = supports_markdown and "md" or nil,
     }))
 end
 

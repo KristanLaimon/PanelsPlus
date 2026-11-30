@@ -643,26 +643,33 @@ function Menu:addToMainMenu(menu_items)
         separator = true,
     }
     menu_items.panels_plus_updates = {
-        text = _("Updates"),
+        text_func = function()
+            return "\xEE\xB6\xAE  " .. Updates.releasesText()
+        end,
         sub_item_table = {
-            { text = _("Check for updates"), callback = Updates.check },
-            { text = _("View changelog"), callback = Updates.showChangelog, separator = true },
             {
-                text = _("Notify on wake when update available"),
-                checked_func = function()
-                    return false
-                end,
-                callback = function() end,
-            },
-            {
-                text = _("Developer updates"),
+                text = _("Stable Builds"),
                 sub_item_table = {
-                    { text_func = Updates.branchText, callback = Updates.chooseBranch, keep_menu_open = true },
-                    { text = _("Check for updates"), callback = Updates.checkDevelopment },
-                    { text = "\xEE\xB6\x8F  " .. _("Reset to latest stable release"), callback = Updates.resetStable },
-                    { text_func = Updates.installedText, enabled = false },
+                    { text = _("Check for a stable update"), callback = Updates.check },
+                    { text = _("Return to stable…"), callback = Updates.resetStable },
+                    {
+                        text = _("Update alerts on wake"),
+                        enabled = false,
+                        checked_func = function()
+                            return false
+                        end,
+                    },
                 },
             },
+            {
+                text = _("Nightly Builds"),
+                sub_item_table = {
+                    { text = _("Check latest nightly"), callback = Updates.checkDevelopment },
+                    { text_func = Updates.branchText, callback = Updates.chooseBranch, keep_menu_open = true },
+                },
+                separator = true,
+            },
+            { text = _("Read the changelog"), callback = Updates.showChangelog },
         },
     }
     menu_items.panels_plus_about = {
@@ -682,7 +689,6 @@ function Menu:addToMainMenu(menu_items)
         panels_plus_gestures = "\xEE\xB8\xBF", -- gesture-tap
         panels_plus_settings = "\xEF\x80\x93", -- cog
         panels_plus_advanced = "\xEF\x82\x85", -- cogs
-        panels_plus_updates = "\xEE\xB6\xAE", -- update
     }) do
         menu_items[id].text = glyph .. "  " .. menu_items[id].text
     end
