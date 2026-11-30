@@ -37,6 +37,7 @@ function Copy-PluginFiles([string]$Destination) {
         Where-Object { $_.Extension -eq ".lua" -or $_.Name -eq "_meta.lua" } |
         Copy-Item -Destination $Destination -Force
 
+    Copy-Item -LiteralPath (Join-Path $ScriptDir "CHANGELOG.md") -Destination $Destination -Force
     Copy-Item -LiteralPath (Join-Path $ScriptDir "src") -Destination $Destination -Recurse -Force
     Copy-Item -LiteralPath (Join-Path $ScriptDir "locales") -Destination $Destination -Recurse -Force
     Copy-Item -LiteralPath (Join-Path $ScriptDir "assets") -Destination $Destination -Recurse -Force

@@ -24,6 +24,7 @@ copy_plugin() {
     mkdir -p "$destination"
     find "$SCRIPT_DIR" -maxdepth 1 -type f \( -name "*.lua" -o -name "_meta.lua" \) \
         -exec cp -p {} "$destination/" \;
+    cp -p "$SCRIPT_DIR/CHANGELOG.md" "$destination/"
     cp -Rp "$SCRIPT_DIR/src" "$destination/"
     cp -Rp "$SCRIPT_DIR/locales" "$destination/"
     cp -Rp "$SCRIPT_DIR/assets" "$destination/"

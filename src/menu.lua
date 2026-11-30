@@ -12,6 +12,7 @@ SPDX-License-Identifier: MIT
 local DoubleSpread = require("src._doublespread")
 local Settings = require("src._settings")
 local NavEasing = require("src._naveasing")
+local Updates = require("src.updates")
 local _ = require("gettext")
 local NATIVE_TEXT_LABEL = _("Prefer native-text layer in PDF files over Panels+ text recognition")
 
@@ -20,15 +21,17 @@ local NATIVE_TEXT_LABEL = _("Prefer native-text layer in PDF files over Panels+ 
 --- @class PPMenuMethods
 local Menu = {}
 local tab_icon = "panelsplus.tab"
-local tab_icon_file = (debug.getinfo(1, "S").source:match("^@(.+/)") or "src/") .. "../assets/icons/tab.svg"
+local icon_dir = (debug.getinfo(1, "S").source:match("^@(.+/)") or "src/") .. "../assets/icons/"
+local icon_files = { [tab_icon] = "tab.svg", ["panelsplus.ocr"] = "ocr.svg" }
 
 function Menu.installTopbar()
     local ok, IconWidget = pcall(require, "ui/widget/iconwidget")
     if ok and not IconWidget._panels_plus_icon then
         local init = IconWidget.init
         IconWidget.init = function(widget)
-            if widget.icon == tab_icon then
-                widget.file = tab_icon_file
+            local file = icon_files[widget.icon]
+            if file then
+                widget.file = icon_dir .. file
                 return
             end
             return init(widget)
@@ -642,8 +645,8 @@ function Menu:addToMainMenu(menu_items)
     menu_items.panels_plus_updates = {
         text = _("Updates"),
         sub_item_table = {
-            { text = _("Check for updates"), callback = function() end },
-            { text = _("View changelog"), callback = function() end, separator = true },
+            { text = _("Check for updates"), callback = Updates.check },
+            { text = _("View changelog"), callback = Updates.showChangelog, separator = true },
             {
                 text = _("Notify on wake when update available"),
                 checked_func = function()

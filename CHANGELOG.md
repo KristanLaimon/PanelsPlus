@@ -1,152 +1,158 @@
 # Changelog
 
-All notable changes to the **Panels+** KOReader plugin are documented in this file. From version v1.2.0
+All Panels+ features development history, from the very beginning. Want to know how it has changed through time?
 
-## [Unreleased]
+## Unreleased
 
-### Added
+- Panels+ settings now have their own tab in KOReader's top menu.
+- Fixed visual artifacts when moving or resizing the zoom control.
 
-- **Parallel dataset OCR worker**
-  - CLI OCR datasets now send independent crop requests to a small Go worker, which runs up to four ImageMagick/Tesseract pipelines concurrently and returns only raw text to the Lua test. Lua remains responsible for `WordFinder`'s candidate selection, failure reporting, accuracy gates, and benchmark records.
-  - The Lua harness caches raw results using page/model content hashes, tool versions, crop geometry, and render settings. Unchanged reruns reuse exact OCR output, while changes to images, models, tools, or crop geometry invalidate the affected entries automatically. Set `PANELSPLUS_OCR_WORKERS` to tune concurrency or `PANELSPLUS_DISABLE_GO_OCR=1` to compare the legacy sequential path.
+## v1.7.0 — 2026-11-27
 
-- **Fold line removal for double-page spreads on the reading page**
-  - The fold line option also applies while reading. KOReader draws a page from a cached tile, so the plugin wraps the open document's `drawPage`. It keeps a joined copy of the tile's bitmap and puts it in the tile's place while KOReader's own `drawPage` runs, so night mode inversion and dithering work as usual. The cached tile's pixels are not changed, and the copy has the same size, so zoom and panning are unchanged. Positions next to the fold move by at most half the strip's width. It works on the plain and the optimized (contrast, white threshold) render paths.
-  - Only a tile that covers the whole page is processed. When a page is zoomed in so far that KOReader renders it in parts, the strip stays. At most three joined copies are kept, and they are dropped when the option changes or the document closes.
+[Release notes](https://github.com/KristanLaimon/PanelsPlus/releases/tag/v1.7.0)
 
-- **Fold line removal for double-page spreads in the panel viewer**
-  - New option `Remove the fold line from double-page spreads`, on by default. Some scans join the two pages of a spread with a solid black strip. In the whole-spread view, and in any panel that crosses the fold, the strip is removed and the two sides are joined. A strip is only removed when it is black over the full height, within 3% of the page width of the page's centre and at most 4% of the page width, so dark artwork across the fold is left alone. Columns next to the strip that scaling has blurred are removed too. The joined image keeps the size of the render, so it is not resampled.
-  - `screenToPageTransform` and `pageToScreenTransform` account for the removed strip, so touch-and-hold lookup and its underline stay on the right word.
+### Reading and navigation
 
-- **Screen rotation for double-page spreads while reading, and menu entries for both spread options**
-  - New option `Rotate the screen for double-page spreads`, off by default. When a page turn lands on a spread, the screen is rotated to landscape before the page is painted and restored on the next normal page. It uses the same direction as the viewer's spread rotation. A landscape screen is left alone, a spread rotated back by hand is skipped, and the temporary rotation is not written to the book's saved rotation.
-  - Screen rotation and fold line removal on the reading page also work while `Disable plugin panel focusing` is on. That setting only hands panel zoom back to KOReader.
-  - New option `Spread rotation direction`: clockwise, counter-clockwise, or the same as KOReader's image viewer ("Invert default rotation in portrait mode"), which is the default and the behaviour so far. It applies to the panel viewer and to the reading page, and changing it turns a spread that is already rotated.
-  - Screen rotation does not run in continuous view, where several pages share the screen and KOReader announces neighbouring pages after every rotation.
-  - While pages are turned in quick succession (less than 0.8 s apart), nothing is rotated until the turning stops. Flipping past a spread no longer rotates the screen twice. A single page turn still rotates before the page is painted.
-  - When the panel viewer opens from a rotated spread, the rotation is restored first so panels are shown upright. It is kept when the spread has only the whole page to show.
-  - `auto_rotate_double_pages` and the new option are shown as one entry, `Auto-rotate double-page spreads`, with four choices: off, in the panel viewer, while reading, in the panel viewer and while reading. It is in the Panels+ menu and under `[Rotation]` in `More Panel Viewer Settings`. Changing it from the viewer rebuilds the viewer, so the change shows at once.
-- "Open panels with" setting: a long press, as before, or a two-finger tap. With two-finger tap, a long press is left to KOReader and other plugins (for example Bubble Zoom).
+- Added a customizable floating zoom widget: drag it to adjust zoom without opening the settings. Its size, position, transparency, and zoom range can be adjusted, or readers can use the existing settings-based control instead.
+- Zoom can be triggered by a two-finger pinch, two-finger tap, or long press. When long press is assigned to zoom, hold and drag to look up text.
+- Added smooth animated transitions across page turns in EPUB, KEPUB, and MOBI books. The transition reuses the current view where possible to reduce unnecessary screen flashes.
+- Improved Safe and Smart panel detection and reading order for manga and comics, including better handling of complex layouts.
+- Added customizable full-screen refresh settings to reduce e-ink ghosting: follow KOReader's settings, refresh on each panel or page change, or choose an interval.
+- Fixed a visual artifact when dragging the zoom control and corrected a panel display issue on e-ink devices.
 
-### Fixed
+### Working with other plugins
 
-- **Panel images now respect KOReader contrast and saturation settings**
-  - Panel crops, smooth transitions, page-boundary animations, and background pre-rendering now use the active document contrast and saturation instead of resetting both values to `1.0`. The adjusted render remains in KOReader's normal tile cache, so pre-rendering still warms the exact image shown by the viewer without adding another image-processing pass.
+- Added Ink-Away integration so readers can view and edit annotations while reading focused panels. Settings control how the panel view appears beside Ink-Away's annotation toolbar and how annotations are folded.
+- Ink-Away 4.5.0 or later is required. Integration supports CBZ, CBR, and PDF; it is disabled for EPUB, KEPUB, and MOBI in this release. Annotations remain visible during smooth transitions and in the surrounding page area in No Crop mode.
+- Improved compatibility with Meguru's double-page display and other supported plugins.
+- Compatible plugins are recognized when installed alongside Panels+. The release notes list Meguru 1.7.0 or later and LiveLight 1.2.0 or later; LiveLight support was first introduced in v1.6.0.
+- Introduced a refreshed Panels+ identity and an [official website](https://www.panelsplus.site/) with an interactive demonstration.
 
-- **Touch-and-hold hits the right word in a view rotated by a quarter turn**
-  - `PanelViewer:screenToPageTransform` and `pageToScreenTransform` had the 90 and 270 cases swapped relative to the angle `ImageWidget` draws (`rotation_angle` turns the bitmap counter-clockwise). In a view rotated from the rotation picker or by KOReader's "auto-rotate for best fit", a press mapped to the diagonally opposite point of the page, and the lookup underline was drawn there. The round-trip spec passed because both functions were wrong in the same way. New specs check the mapping against the position of the page's corner in the drawn bitmap. For KOReader's boolean auto-rotation the angle is now read from the widget.
+## v1.6.0 — 2026-11-06
 
-- **Expanded OCR accuracy**: bundled English was fine-tuned on 545 annotated
-  crops, with 121 crops from separate pages held out from training. Word finding
-  now separates tightly spaced dialogue while preserving tracked headings and
-  retries a narrower crop when adjoining art obscures the boundary. The 668-word
-  development benchmark requires 95% for both recognition and word boxes; see
-  [OCR_REPORT.md](OCR_REPORT.md) for measured scores and validation limits.
+[Release notes](https://github.com/KristanLaimon/PanelsPlus/releases/tag/v1.6.0)
 
-- **Swiping down for Kobo-style zoom on the left edge no longer exits the panel viewer**
-  - The left-edge swipe-down gesture doubled as both "zoom out" (when already zoomed in) and "close the viewer" (at standard zoom), because both paths shared the same gesture zone. That meant a swipe meant purely for one-handed zoom control could unexpectedly kick the reader out of the panel viewer entirely. It now always zooms out, at any zoom level, and never closes the viewer -- closing stays on the existing "Close" button and tap-outside-frame gesture.
+- Added LiveLight compatibility for adjusting the light with gestures while reading.
+- Added controls to invert panel colors while keeping KOReader's interface in dark mode. Color preferences are saved per document, and Panels+ now follows KOReader's document inversion setting. Thanks to @Nabistay for reporting the inversion issue that led to this improvement.
+- Added Brazilian Portuguese translation. Thanks to @MatheusLope for the translation.
+- Fixed display refresh when changing colors in No Crop mode and incorrect icon sizing in landscape orientation.
 
-- **Panel viewer now respects night mode**
-  - `ImageViewer` (the base widget `PanelViewer` builds on) paints panel crops, letterbox padding, title bar, progress bar, and button table with hardcoded light colours and has no night-mode awareness anywhere in its own code -- unlike the normal page-turn path (`KoptInterface:drawPage`), which checks `Screen.night_mode` and inverts. A first pass inverted colour at each render call site (`Document:drawPagePart()` results, composited transition canvases), but that only covered the plain single-panel view -- the bottom options bar and any letterboxed/size-mismatched swipe or pan transition frame stayed light, since they're painted by code with no hook into any of those call sites. `PanelViewer:paintTo` now inverts the whole `main_frame` region once, after `ImageViewer` finishes painting it -- the one point guaranteed to see every pixel actually drawn, regardless of which internal path produced it.
+## v1.5.1 — 2026-10-24
 
-- **Word lookup: the underline no longer lands off the word it looked up**
-  - `ReaderHighlight:onHold` stores a *reference* to the selection's `sboxes` table in `view.highlight.temp[page]`, and `PanelViewer:paintHighlights` draws from `temp` in preference to the selection itself. `_refineWordSelection` replaced `selected_text.sboxes` with a new table, so the underline kept being painted from KOReader's *original* box while OCR and the dictionary used the refined one. KOReader's box takes its `y`/`h` from the whole **text line**, not the word (`KoptInterface:getWordFromBoxes` reads them off the line box) -- which is exactly why the mismatch showed up as a vertical offset. Refinement now re-points `temp` at the refined box too.
+This patch release fixes model selection for the OCR features introduced in v1.5.0; see that release's notes below for the feature details.
 
-- **Word lookup: no longer invents a word when the crop wasn't readable**
-  - **Unbounded ink runs are rejected instead of OCRed.** When the tapped line's rows are covered edge to edge by something the ink test can't distinguish from lettering (screentone, a solid bubble border, a black gutter), no gap ever reaches the word-boundary threshold and the horizontal hunt just ran to both edges of the render crop. That crop-wide box was handed to Tesseract, which dutifully transcribed the noise into a plausible-looking word. A run that reaches the crop edge *still on ink* -- or a box wider than 14x its line height -- now falls back to KOReader's own selection.
-  - **OCR results are validated before they replace the selection.** Tesseract given an unreadable crop returns punctuation soup (`|_-`, `»«`), not an error. A result now has to look like a word (at least one letter, no more junk than letters, a single token) before it overwrites the document's own text. Non-ASCII letters are decoded properly, so accented Latin and CJK results are not mistaken for junk -- Lua's `%a` class is ASCII-only.
-  - **Unreadable tight crops get one retry with a padded box.** The tight box is what makes OCR resolution usable at all (`getNativeOCRWord` scales the box so its *height* renders at 30px), but it can clip an anti-aliased stem or an accent, and Tesseract reads a beheaded glyph as a different letter or drops it. The retry only runs on the failure path.
-  - **OCR output is normalized.** `getTOCRWord` returns its transcription with a trailing newline; `ReaderDictionary` trims before looking a word up, but Copy, Add note, Wikipedia and the saved annotation text all took `selected_text.text` verbatim.
+- Fixed OCR language selection so Panels+ recognizes Tesseract models installed manually in KOReader and no longer shows duplicate models in the language menu.
 
-- **Word lookup: word boxes no longer clip glyphs or snap to the wrong line**
-  - **Ascenders and descenders outside the tap band are kept.** The line's vertical extent is measured over a fixed ±30px band around the tap, which is narrower than most words, so a tall letter at the far end of the same word was invisible to that measurement and the box cropped straight through it. The box's vertical extent is now re-derived from the word's *own* columns once its horizontal bounds are known.
-  - **Snapping onto ink is bounded.** A tap that landed on background snapped to the nearest ink *anywhere* in the render crop -- up to 15% of a page away -- so a tap in a bubble's margin could silently resolve to a word in a different bubble. Snapping is now limited to one line height vertically and two horizontally; past that the tap falls back to KOReader.
-  - **Inter-letter gap calibration is windowed to the tapped line.** Gaps were collected across the whole render crop, so ink runs out in the panel art contributed "gaps" that skewed the median the word-boundary threshold is derived from.
-  - **Tile coordinates are anchored to the renderer's own origin.** `Geom:transformByScale` *floors* the scaled crop origin and `Document:renderPage` draws the page offset by that floored value; deriving tile coordinates from the unrounded crop origin left the reported box shifted from the pixels actually measured.
+## v1.5.0 — 2026-10-18
 
-- **Word lookup diagnostics no longer run in normal use**
-  - Two PGM crop dumps (~120 KB each, written to both the working directory and `/tmp`), a log append to two files, and an on-screen `[WordFinder]` toast fired on *every* long-press regardless of settings. All four are now gated behind the existing **debug mode** toggle.
+### Panel reading
 
-### Added
+- Introduced **Safe and Smart** panel detection modes. Safe is the default and favors keeping uncertain connected areas together; optional Smart tries to separate more panels, including some connected by artwork or speech bubbles, but can produce false positives.
+- Added editable reading profiles, with suggested settings for e-readers and Android or desktop devices. Existing users can restore the suggested profiles with **Add defaults**.
+- Added an optional two-finger tap to open panels, leaving the long press available for other gestures or plugins.
+- Added smooth transition styles, from steady movement to different acceleration and slowing effects. These are especially noticeable on faster screens.
+- Added options to rotate double-page spreads in the panel viewer, while reading, or both, with a choice of rotation direction. The screen returns to its previous orientation after the spread.
+- Added removal of detected dark fold lines, enabled by default. These options work with a spread stored as one wide page or image; they do not combine separate pages or restore missing artwork. Rotation while reading is unavailable in continuous view, and fold removal may not apply at very high zoom.
+- Improved the panel viewer's controls, night mode, contrast and saturation, and memory use.
+- Redesigned the configuration interface with layouts that adapt to screen orientation and icons in **More Config...**.
 
-- **Nav. Animated mode**
-  - Cycles alongside Classic and Smooth and uses KOReader's framebuffer transition between panels and page boundaries.
-  - Long-pressing the mode opens independent **Animate between panels** and **Animate between pages** toggles, both enabled by default.
+### Text and languages
 
-- **KEPUB embedded-image compatibility**
-  - Panels+ now explicitly accepts direct `.kepub` files in the same rolling-reader embedded-image path as EPUB and MOBI. Kobo-synced `.kepub.epub` books remain supported through their EPUB suffix, and a regression test covers both Kobo naming conventions.
+- Improved touch-and-hold word selection and dictionary lookup, including OCR for image-based books and text selection in PDFs. Recognition can still vary with the page and lettering.
+- Added OCR support for images in text-based books, language selection per document, and an option to use a PDF's existing text layer instead of OCR. An optional build bundles English and Spanish OCR models tuned for manga lettering; the standard build uses language models already installed in KOReader.
+- Added Simplified Chinese translation and refined the Spanish translation.
 
-- **Comic-Lettering-Aware Word Finder & OCR Segmentation**
-  - **Local Line Height & Gap Thresholding**: Scoped vertical line extent detection (`row_ink`) to a local horizontal column band (~60px around tap point) in `src/_wordfinder.lua`. Prevents multi-word lines (e.g., "what's for dinner?") from merging into giant multi-line blocks that break Tesseract OCR.
-  - **Tight Box Bounds**: Reduced internal padding (`PAD_RATIO` -> `0.02`) so KOReader's native `getNativeOCRWord` 30% expansion produces clean, tight crops without bleeding into neighboring words (fixing "uh?" -> "are" and "not" -> "o").
-  - **Robust Background & Polarity Estimation**: Used 75th percentile crop luminance to accurately identify paper background vs text ink for both standard and inverted (white-on-dark) comic text.
+### Fixes
 
-- **Diagnostic Logging & On-Screen Visual Toasts**
-  - **Programmatic Log File (`/tmp/panels_wordfinder.log`)**: Appends tap coordinates, background/polarity, line height, calibrated gap threshold, resulting box dimensions, final OCR text, and text-art column ink maps (e.g. `|###..#####..###|`) for easy copy/pasting and troubleshooting.
-  - **KOReader Logger Integration**: Tagged entries with `[Panels+ WordFinder]` in KOReader `logger.info` output.
-  - **On-Screen Notification Toast**: Displays transient `[WordFinder] 'recognized_word' (120x35)` toast on text selection for instant visual confirmation.
+- Improved word selection and recognition, including selection on rotated panels and handling of unreadable text.
+- Fixed unintended exits when zooming out with the left-edge gesture and reduced unnecessary memory use.
+- Improved compatibility with Android rotation, KOReader gestures, and older KOReader versions.
 
-- **Tesseract OCR Memory Leak Prevention**
-  - **Cleanup & Purging**: Added `WordFinder.cleanup()` and integrated it into `PanelViewer:onClose` and document teardown. Explicitly evicts cached `OCREngine` objects from `DocCache` and calls `freeOCR()`, releasing all Tesseract DAWGs (`eng.traineddatapunc-dawg`, `eng.traineddataword-dawg`, etc.) and eliminating C++ `ObjectCache` leak warnings on KOReader shutdown.
+[v1.5.0 release notice](https://github.com/KristanLaimon/PanelsPlus/releases/tag/v1.5.0) · [Detailed v1.5.1 notes for this update](https://github.com/KristanLaimon/PanelsPlus/releases/tag/v1.5.1)
 
-- **Comic-Mode Panel Border Detection (bleed layouts, dark/colored panels)**
-  - **Problem**: the fast segmenter only ever looked for blank (background-coloured) gutters between panels. Western comics routinely bleed differently-coloured, dark, or grey panels edge to edge with no blank gutter at all -- only the artist's drawn black border stroke -- which the old search had nothing to find and either mis-split or gave up on, falling back to the native detector that explicitly can't handle dark backgrounds either. Verified against a dark, multi-colour CBR (Deadpool) with heavy bleed panels.
-  - **Border-stroke ink map**: `src/_pagebitmap.lua` now builds a second, absolute-luminance flag array (`map.border`) alongside the existing background-relative ink map, marking near-black cells regardless of the page's own background colour. Built only when `mode == "comic"`; manga pages never pay for it.
-  - **Border-line separator search**: `src/_segmenter.lua` adds `findBorderLine`/`projectWithBorder`, tried after the existing blank-gutter search and before the slanted-gutter ladder. It looks for a thin (bounded-width), densely dark run spanning a region's full cross-section -- a drawn panel border -- as opposed to a wide dark run, which is treated as a filled panel interior and left alone.
-  - **New settings**: `segment_border_luminance_max` (60), `segment_border_line_ratio` (0.97), `segment_border_width_ratio` (0.01), all comic-mode only.
-  - **Fixed false splits found in on-device testing**: a tall, roughly centered character silhouette on a grey background could mimic a drawn vertical rule closely enough to trigger a false split, and a thin page-footer rule near the page edge could get carved off as its own tiny "panel". Tightened `segment_border_line_ratio` (0.85 -> 0.97, a drawn rule is essentially 100% solid; an organic silhouette rarely is) and `segment_border_width_ratio` (0.02 -> 0.01), and `findBorderLine` now rejects any candidate line whose split would leave either side smaller than `min_side` -- the same floor `emitLeaf` already enforces on real panels, applied before the split happens instead of after.
-  - **Deep mode ("exact" detector) no longer silently defeats comic mode**: it only recognizes white gutters and gives up on dark backgrounds, which comic pages routinely have. Switching to comic mode now forces the detector back to "auto" if Deep mode was active, and the "Deep mode" menu option is greyed out while comic mode is on.
+## v1.4.0 — 2026-09-12
 
-- **Touch & Hold Text Selection & Dictionary Lookups in Zoom Mode**
-  - **Screen-to-Page Coordinate Transformation**: Converted touch points on zoomed panel images (`_image_wg` blitbuffer viewport and pan offsets) to native document page coordinates `{x, y, page}`.
-  - **Hold Gesture Delegation**: Added handlers for `onHold`, `onHoldPan`, `onHoldRelease`, and `onHoldPanRelease` in `PanelViewer` to delegate word selection and dictionary lookups to KOReader's `ReaderHighlight` module (`lookupDictWord`).
-  - **Real-Time Text Selection Highlight Overlay**: Added `pageToScreenTransform(box)` and `paintHighlights(bb)` to render selection highlight boxes (`sboxes`/`pboxes`) directly on top of zoomed panel images in real-time.
-  - **Settings & Menu Toggle**: Added `hold_text_selection` setting default and menu toggle under plugin settings (`"Touch & hold text selection in zoom"`).
-  - **Works across CBZ, CBR, and PDF**: word/text boxes come from the document's own embedded OCR text layer on PDF, or from KOReader's on-the-fly OCR fallback on CBZ/CBR (which carry no text layer at all) -- the highlight/lookup path is shared, format-agnostic code.
-  - **Fixed "big black square" highlight**: coarse or oversized word/line boxes (common with OCR on comic/manga art) no longer get filled solid with the "invert" drawer. `paintHighlights` now flags a box whose page-space area covers ≥60% of the current panel crop as anomalous and draws a thin outline instead of a full fill, so a bad box still gives visual feedback without obscuring the panel art.
+[Release notes](https://github.com/KristanLaimon/PanelsPlus/releases/tag/v1.4.0)
 
-- **Left-Edge Vertical Swipe Gestures (One-Handed, Kobo-Style Zoom)**
-  - **Swipe UP on the left edge** (left 25% of screen): Zooms in on the current panel image to easily inspect small text or fine details without needing multi-finger pinch gestures.
-  - **Swipe DOWN on the left edge**: Zooms back out towards standard panel zoom level, whether already zoomed in or not.
-  - General image panning across the rest of the screen remains fully preserved when zoomed in.
+### Reading and panel detection
 
-- **"More config..." button in the panel viewer's control bar**
-  - Sits to the left of the panel-detection cycle button and opens a small options menu, the same kind the "Nav. Smooth" button's long-press already used, for settings that don't need a dedicated button of their own.
-  - **Tap screen sides to navigate**: tap the left or right edge of the screen to move to the previous/next panel instead of only toggling the controls. Which side advances depends on reading mode: right side in Comic mode, left side in Manga mode -- independent of "Invert panel swipe direction", which only affects swiping. Off by default; only active at standard zoom, so it never steals taps from zoomed-in panning.
-  - **Swipe to navigate**: lets swipe-based panel navigation be turned off, e.g. for readers who only want tap/button/physical-key navigation and find accidental swipes annoying. On by default, preserving existing behavior.
+- Added panel-by-panel reading for images embedded in EPUB, KEPUB, and MOBI books, alongside CBZ, CBR, and PDF. Panel navigation can continue across embedded-image pages, with smooth camera movement and animated page turns where the device supports them.
+- Reworked panel detection and reading order for manga and comics, including stacked vertical panels, complex Western layouts, and four-panel comics. The release's hand-annotated benchmark reported 95.8% precision, 93.8% recall, and 94.8% F1, compared with 78.2%, 80.5%, and 79.4% respectively in v1.3.0; correct reading order rose from 46.9% to 81.9% of benchmark pages.
+- Replaced the separate Quick, Smart, and Deep detection choices with one improved detector, intended to handle manga and comics more consistently while reducing detection time.
+- Added the optional **Nav. Animated** mode for supported e-ink devices, including Kindle and Kobo. It uses device page-refresh animations; it is unavailable on Android and desktop/Linux.
 
-- **Physical Buttons & Bluetooth Page Turner Integration**
-  - **Boundary Page Crossing**: Advancing past the last panel of a page via physical side buttons (e.g., Kobo Libra Colour) or Bluetooth remotes now automatically turns the document page and opens panel 1 of the next page. Pressing back from panel 1 similarly crosses into the previous page.
-  - **`GotoViewRel` Handler**: Added `PanelViewer:onGotoViewRel(diff)`, KOReader's standard relative page-turn event, so any input source that turns pages the normal KOReader way (hardware keys, the dispatcher's "Turn pages" action, `autoturn.koplugin`) drives panel-by-panel navigation instead of silently turning the underlying document page behind the panel viewer.
-  - **Full Compatibility with `kobo.koplugin`**: Bluetooth controllers bound through `kobo.koplugin`'s essential actions (which fire `GotoViewRel`) are now supported out-of-the-box with zero extra configuration.
+### Preferences and controls
 
-- **Developer & Testing Launcher Scripts**
-  - Added `rungeneric.sh`: Easily launches KOReader Flatpak in standard desktop mode.
-  - Added `runkobo.sh`: Launches KOReader Flatpak pre-configured with Kobo reader characteristics (632x840 resolution, 300 DPI, and e-ink grayscale rendering) for easy local testing.
+- Panels+ now remembers reading preferences separately for each book, including reading mode and crop settings, and restores them when the book is reopened.
+- Tap and swipe navigation now follow the selected reading direction by default. Separate options let readers invert tap direction and panel-swipe direction.
+- Added keyboard navigation with **A** / **D** and the left / right arrow keys.
+- Restored Kobo physical page-turn buttons and support for compatible Bluetooth page turners. Page-turn controls can cross between the last panel of one page and the first panel of the next.
+- Moved less frequently used options into the viewer's **More config...** menu to keep the main controls simpler.
 
-### Fixed
+### Languages and installation
 
-- **Comic mode split single panels in two**
-  - **Cause**: the drawn-border search keys on a thin, full-span, densely dark run. That is what a stroke shared between two edge-to-edge panels looks like -- and also exactly what a horizon, a caption rule, a letterbox band or a pole drawn *inside* one panel looks like. In the ink map the two are byte-identical, so no threshold separates them, and every page carrying such a line had a real panel cut in half.
-  - **Fix**: the search is now opt-in via `segment_border_split` (default off) and a new **Panels+ → Panel detection → "Split on drawn panel borders (experimental)"** toggle, enabled only in comic mode. Off, those pages read correctly and genuinely bled layouts fall back to the already-documented "panels with no gutter" limitation -- one panel instead of two, which costs far less than half a panel. `src/_pagebitmap.lua` also skips building the border plane entirely when it is off, dropping a per-cell comparison and a full `w*h` allocation from every comic page.
-  - The panel cache is keyed on the toggle, so flipping it re-detects rather than serving stale panels, and flipping back is instant.
+- Added a Spanish translation and an internationalization system for additional translations.
+- Added package-manager discovery and installation through the KOReader Plugin Appstore and ZEN Package Manager, using standardized package metadata.
 
-- **Tiny "panels" containing no artwork** (both modes)
-  - **Cause**: `emitLeaf` only had shape floors. A scanlation credit strip clears them comfortably -- at 182x20 on a 480x720 map it is 3640 cells against a 1728-cell area floor, and both sides beat the 14-cell side floor -- so it was emitted as a panel the reader then had to swipe through.
-  - **Fix**: a leaf is now rejected when it is *both* elongated past `segment_sliver_aspect` (default `4`) **and** holds less than `segment_sliver_ink` (default `0.02`) of the page's total ink. The conjunction matters: measured on a typical page a credit strip is 0.96% of the page's ink at 9.1:1, but a legitimate 60x60 inset panel is only 1.51% and a 458x60 letterbox panel is 7.6:1 -- so an ink floor alone would drop the inset before the strip, and an aspect limit alone would drop both real panels. Only "stretched out **and** nearly empty" describes furniture and nothing else.
-  - The ink floor is a share of the page rather than an absolute count, so a near-blank page with one small drawing still keeps it.
+### Fixes and performance
 
-- **Test coverage**: added `tests/spec/segmenter_spec.lua`, driving the real `Segmenter.segment()` over synthetic maps built at the 480x720 size `_pagebitmap` actually produces, so the cut's fraction-of-map floors are exercised at the values real pages hit. Pins the grid and splash baselines, both fixes above, and the drawn-border ambiguity in both toggle states.
+- Fixed panel order and navigation on irregular comic layouts and stacked manga panels, reversed swipe directions, and smooth navigation that failed to preserve the selected margin crop.
+- Fixed rotation handling so panel framing and zoom survive orientation changes in image-based and reflowable books without KOReader overwriting the active view.
+- Fixed sudden viewer closes or crashes when another plugin closes or changes the document.
+- Reduced redundant rendering, memory use, and CPU overhead when navigating embedded images, including on low-memory e-ink readers. Cleaned up several verbose menu labels.
 
----
+The release package was reissued on 12 September 2026 to correct ZenPM metadata and a release-day bug. If you downloaded the package that day, install the updated ZIP; if you installed through a package manager, uninstall and reinstall it through the same manager.
 
-## [v1.1.0]
+## v1.3.0 — 2026-08-19
 
-### Added
-- **Smooth Panel-to-Panel Navigation**: Switch panels with camera panning transitions instead of instant cuts.
-- **Cross-Page Camera Panning**: Camera pan animation across page boundaries when adjacent page panels are cached.
-- **"No Crop" Render Mode**: Render panels centered in screen window without clipping nearby page area.
-- **Expanded Loose Crop Bleed**: Bleed ratio slider up to 100%.
+[Full release notes](https://github.com/KristanLaimon/PanelsPlus/releases/tag/v1.3.0) · “The Touchy Update”
 
-### Fixed
-- Fixed memory leaks in transition canvas and detection passes on low-memory devices (Kindle).
+### Touch controls and navigation
+
+- Enabled Panels+ by default for CBZ, CBR, and PDF books, with improved panel detection for Western comics and fewer tiny false panels from marks such as footer rules.
+- Added options to move between panels by tapping the screen edges and to turn swipe navigation off. Forward direction follows the selected comic or manga reading mode.
+- Added one-handed zoom: swipe up or down along the left edge to zoom into or out of the current panel.
+- Added support for Kobo page-turn buttons, compatible Bluetooth remotes, and Kobo corner and zoom gestures. Page-turn buttons can move between the last panel of one page and the first panel of the next.
+- Added a visual rotation picker that shows the available page orientations.
+
+### Text lookup and display
+
+- Added experimental touch-and-hold word selection and dictionary lookup in comic and manga panels in CBZ, CBR, and PDF books. This feature requires KOReader's OCR engine and at least one installed dictionary. OCR recognition can miss or misread stylized or handwritten lettering.
+- Added dark mode support to the panel viewer so it follows KOReader's night mode.
+- Improved rotation handling and preserved the panel zoom and framing when rotating the device.
+
+### Compatibility
+
+- Added compatibility with supported Kobo plugin gestures and page-turner events.
+- EPUB, MOBI, and other reflowable text formats are not officially supported in this release.
+
+## [v1.2.0 — 2026-07-30](https://github.com/KristanLaimon/PanelsPlus/releases/tag/v1.2.0)
+
+- Added optional smooth camera transitions between panels, with adjustable duration and frame count. Transitions across page boundaries run when the next page is already cached; otherwise, navigation switches pages immediately.
+- Added **No Crop** mode, which centers a screen-shaped view on the selected panel and keeps nearby page content visible. Expanded **Loose Crop** bleed to 100%, measured against the panel's longer dimension.
+- Fixed transition and page-tile memory leaks, improved panel navigation on low-memory devices, and skipped expensive native detection renders when memory is low.
+- Added support for older KOReader versions and clarified the detector mode names.
+
+## v1.0.0 release candidates — May–July 2026
+
+The early releases introduced automatic panel-by-panel reading and prepared upcoming pages in the background.
+
+### [RC5 — July 26, 2026](https://github.com/KristanLaimon/PanelsPlus/releases/tag/v1.0.0-RC5)
+
+- Made panel detection and opening the viewer much faster, with smoother panel switching and background pre-rendering.
+- Improved detection on dark pages and for small panels separated by narrow or tilted gutters. Added Auto, Gutter, and Outline detection modes, selectable from the menu or viewer.
+- Added controls for preparing upcoming panels in advance and choosing the detection mode.
+- Fixed long-session crashes, stale prefetch work, and several panel cache and low-memory issues.
+
+### [v1.0.0-RC4](https://github.com/KristanLaimon/PanelsPlus/releases/tag/v1.0.0-RC4) — May 23, 2026
+
+- Added mouse zooming and panning, and let readers use their document gestures while panel view is open. Added a shortcut back to KOReader's native focus zoom and an optional bottom progress bar.
+- Fixed gesture forwarding, page refresh handling, and a memory leak during long reading sessions.
+
+### [v1.0.0-RC3](https://github.com/KristanLaimon/PanelsPlus/releases/tag/v1.0.0-RC3) — May 23, 2026
+
+- Reduced memory use during long reading sessions and made release downloads available as packaged ZIP files.
+
+### [v1.0.0-RC2](https://github.com/KristanLaimon/PanelsPlus/releases/tag/v1.0.0-RC2) — May 23, 2026
+
+- Made panel detection safer and faster, and added build scripts for Windows users.

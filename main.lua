@@ -38,6 +38,7 @@ local Profiles = require("src.profiles")
 local ProfileMenu = require("src.profile_menu")
 local SpreadRotation = require("src.spread_rotation")
 local Timing = require("src._timing")
+local Updates = require("src.updates")
 local ViewerController = require("src.viewer_controller")
 
 --- KOReader plugin that replaces native panel zoom with ordered panel reading.
@@ -83,6 +84,7 @@ include(PanelsPlus, ProfileMenu)
 
 --- Initialize settings, panel cache state, menu registration, actions, and hook.
 function PanelsPlus:init()
+    Updates.recover()
     self.settings = Settings.load()
     if not self.ui.document then
         self.ui.menu:registerToMainMenu(self)
