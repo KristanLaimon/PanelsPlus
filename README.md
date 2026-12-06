@@ -44,7 +44,7 @@
 
 > Panels+ has an official website!. Here: https://www.panelsplus.site/ | Note: This is the only official page, any other link is not official.
 
-> Due to holiday season coming, I'll be taking a break from Panels+ development. I'll continue next major update by next year (Manhwa & 4Koma format support). Despite that, in case you create a PR or report any issues I'll review it without any problems tough. Happy holidays! - Atte: KL (a.k.a KristanLaimon 🦊)
+> Due to holiday season coming, I'll be taking a break from Panels+ development. I'll continue next major update by January 2027 (Manhwa & 4Koma format support). Despite that, in case you create a PR or report any issues I'll review it without any problems tough. Happy holidays! - Atte: KL (a.k.a KristanLaimon 🦊)
 
 <a id="what-this-plugin-does"></a>
 
