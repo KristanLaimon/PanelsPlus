@@ -42,7 +42,7 @@
 
 <!-- > Development packages are published in the [Nightly prerelease](https://github.com/KristanLaimon/PanelsPlus/releases/tag/nightly). In KOReader, open **Panels+ → Releases** to check the latest nightly or return to stable.  (This wil be uncommented in next release)-->
 
-> Panels+ has an official website!. Here: https://www.panelsplus.site/ | Note: This is the only official page, any other link is not official.
+> Panels+ has an official website!. Here: https://www.panelsplus.site/ | Any other website claiming to be from Panels+, is neither created or endorsed by Panels+.
 
 > Due to holiday season coming, I'll be taking a break from Panels+ development. I'll continue next major update by January 2027 (Manhwa & 4Koma format support). Despite that, in case you create a PR or report any issues I'll review it without any problems tough. Happy holidays! - Atte: KL (a.k.a KristanLaimon 🦊)
 
