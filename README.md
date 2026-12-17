@@ -182,6 +182,10 @@ Panels+ is structured for installation via KOReader package and plugin managers:
 
 ### 🛠️ Manual Installation
 
+> Do you speak spanish? You can follow [this tutorial](https://www.youtube.com/watch?v=BPFUIC3gU6Q) thanks to the KOReader community!
+
+> Hablas español? Puedes seguir [este tutorial](https://www.youtube.com/watch?v=BPFUIC3gU6Q) gracias a la comunidad de KOReader!
+
 1. Open the [latest release](https://github.com/KristanLaimon/PanelsPlus/releases/latest) and download **one** ZIP file:
 
    | If you chose… | Download | Extracted folder |
