@@ -25,6 +25,13 @@ function Channel.assetName(commit, with_ocr)
     return name .. "-" .. commit .. ".koplugin.zip"
 end
 
+function Channel.stableAsset(tag, with_ocr)
+    if with_ocr then
+        return "panelsplus_with_ocrmodels.koplugin.zip"
+    end
+    return tag == "v1.2.0" and "panels_plus_v_1_2_0.zip" or "panels_plus.koplugin.zip"
+end
+
 function Channel.installed(plugin)
     local file = io.open(plugin .. "/data/development-build", "rb")
     if file then

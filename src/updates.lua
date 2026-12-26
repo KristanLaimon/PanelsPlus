@@ -57,14 +57,14 @@ local function rememberRunningRelease()
     end
 end
 
-local function fetchRelease(route)
+local function fetchReleaseData(route)
     local http = require("socket.http")
     local socketutil = require("socketutil")
     local body, size = {}, 0
     socketutil:set_timeout()
     local collect = socketutil.table_sink(body)
     local ok, received, status = pcall(http.request, {
-        url = releases_api .. route,
+        url = (route:sub(1, 1) == "?" and releases_api:sub(1, -2) or releases_api) .. route,
         headers = { ["User-Agent"] = "KOReader-PanelsPlus", Accept = "application/vnd.github+json" },
         redirect = false,
         sink = function(chunk, err)
@@ -86,9 +86,27 @@ local function fetchRelease(route)
     end
 
     local decoded, release = pcall(require("json").decode, table.concat(body))
-    if decoded and type(release) == "table" and release.draft == false then
+    if decoded and type(release) == "table" then
         return release
     end
+end
+
+local function fetchRelease(route)
+    local release, status = fetchReleaseData(route)
+    if release and release.draft == false then
+        return release
+    end
+    return nil, status
+end
+
+local function uploadedAssets(release)
+    local assets = {}
+    for _, asset in ipairs(type(release.assets) == "table" and release.assets or {}) do
+        if type(asset) == "table" and type(asset.name) == "string" and asset.state == "uploaded" then
+            assets[asset.name] = asset
+        end
+    end
+    return assets
 end
 
 local function fetchStableVersion()
@@ -101,17 +119,8 @@ local function fetchStableVersion()
     end
 end
 
-local function fetchDevelopmentRevision(branch)
-    local release, status = fetchRelease("tags/" .. Channel.release_tag)
-    if status == 404 then
-        return "missing"
-    end
-    if
-        not release
-        or release.prerelease ~= true
-        or type(release.body) ~= "string"
-        or type(release.assets) ~= "table"
-    then
+local function developmentBuild(release)
+    if release.prerelease ~= true or type(release.body) ~= "string" then
         return
     end
     local commit, published_branch =
@@ -119,17 +128,22 @@ local function fetchDevelopmentRevision(branch)
     if not Channel.validCommit(commit) or not Channel.validBranch(published_branch) then
         return
     end
-    if published_branch ~= branch then
+    local assets = uploadedAssets(release)
+    if assets[Channel.assetName(commit, false)] and assets[Channel.assetName(commit, true)] then
+        return commit, published_branch
+    end
+end
+
+local function fetchDevelopmentRevision(branch)
+    local release, status = fetchRelease("tags/" .. Channel.release_tag)
+    if status == 404 then
         return "missing"
     end
-    local assets = {}
-    for _, asset in ipairs(release.assets) do
-        if type(asset) == "table" and type(asset.name) == "string" and asset.state == "uploaded" then
-            assets[asset.name] = true
+    if release then
+        local commit, published_branch = developmentBuild(release)
+        if commit then
+            return published_branch == branch and commit or "missing"
         end
-    end
-    if assets[Channel.assetName(commit, false)] and assets[Channel.assetName(commit, true)] then
-        return commit
     end
 end
 
@@ -196,31 +210,35 @@ local function installEdition(revision, with_ocr, branch)
     end)
 end
 
-local function showEditions(revision, branch)
+local function showEditions(revision, branch, build)
     local ButtonDialog = require("ui/widget/buttondialog")
     local UIManager = require("ui/uimanager")
     local T = require("ffi/util").template
     local Screen = require("device").screen
     local currently_bundled = require("src._wordfinder").hasBundledData()
+    local current_label = _("%1 (Current)")
     local icon_size = math.floor(math.min(Screen:getWidth(), Screen:getHeight()) * 0.16)
     local dialog
     local icons, labels = {}, {}
-    for index, edition in ipairs({
+    for _, edition in ipairs({
         { label = _("Panels+"), icon = "panelsplus.tab", with_ocr = false },
         { label = _("Panels+ & OCR Models"), icon = "panelsplus.ocr", with_ocr = true },
     }) do
-        local function choose()
-            UIManager:close(dialog)
-            require("ui/network/manager"):runWhenConnected(function()
-                installEdition(revision, edition.with_ocr, branch)
-            end)
+        if not build or (edition.with_ocr and build.ocr) or (not edition.with_ocr and build.vanilla) then
+            local function choose()
+                UIManager:close(dialog)
+                require("ui/network/manager"):runWhenConnected(function()
+                    installEdition(revision, edition.with_ocr, branch)
+                end)
+            end
+            icons[#icons + 1] =
+                { icon = edition.icon, icon_width = icon_size, icon_height = icon_size, callback = choose }
+            labels[#labels + 1] = {
+                text = currently_bundled == edition.with_ocr and T(current_label, edition.label) or edition.label,
+                height = Screen:scaleBySize(52),
+                callback = choose,
+            }
         end
-        icons[index] = { icon = edition.icon, icon_width = icon_size, icon_height = icon_size, callback = choose }
-        labels[index] = {
-            text = currently_bundled == edition.with_ocr and T(_("%1 (Current)"), edition.label) or edition.label,
-            height = Screen:scaleBySize(52),
-            callback = choose,
-        }
     end
     dialog = ButtonDialog:new({
         title = T(_("Which edition of Panels+ %1 do you want to install?"), displayRevision(revision, branch)),
@@ -241,24 +259,40 @@ local function showEditions(revision, branch)
     UIManager:show(dialog)
 end
 
-local function offerUpdate(revision, branch, reset)
+local function hasNoUpdater(tag)
+    return not isNewer(tag, "1.7.0")
+end
+
+local function noUpdaterNote()
+    return _("Note: No update system")
+        .. "\n"
+        .. _("To change versions again after installing this build, you’ll need to install Panels+ manually.")
+end
+
+local function offerUpdate(revision, branch, reset, build)
     local T = require("ffi/util").template
     local text = _("Panels+ %1 is available.\n\nWould you like to update?")
     if reset then
         text = _("Reset Panels+ to the latest stable release, %1?")
+    elseif build then
+        text = _("Install Panels+ %1?")
     elseif branch then
         text = _("A Panels+ development build is available.\n\n%1\n\nWould you like to install it?")
     end
+    text = T(text, displayRevision(revision, branch))
+    if not branch and hasNoUpdater(revision) then
+        text = text .. "\n\n" .. noUpdaterNote()
+    end
     require("ui/uimanager"):show(require("ui/widget/confirmbox"):new({
-        text = T(text, displayRevision(revision, branch)),
-        ok_text = reset and _("Reset…") or _("Update…"),
+        text = text,
+        ok_text = reset and _("Reset…") or (build and _("Install…") or _("Update…")),
         ok_callback = function()
-            showEditions(revision, branch)
+            showEditions(revision, branch, build)
         end,
     }))
 end
 
-local function checkRemote(fetch, onComplete)
+local function checkRemote(fetch, onComplete, returns_table)
     if update_pending_restart then
         require("ui/uimanager"):askForRestart(_("The Panels+ update is ready."))
         return
@@ -267,7 +301,8 @@ local function checkRemote(fetch, onComplete)
     local Trapper = require("ui/trapper")
     NetworkMgr:runWhenConnected(function()
         Trapper:wrap(function()
-            local completed, result = Trapper:dismissableRunInSubprocess(fetch, _("Checking for updates…"), true)
+            local completed, result =
+                Trapper:dismissableRunInSubprocess(fetch, _("Checking for updates…"), not returns_table)
             if completed then
                 onComplete(result)
             end
@@ -275,7 +310,7 @@ local function checkRemote(fetch, onComplete)
     end)
 end
 
-local function offerIfUsable(revision, branch, reset)
+local function offerIfUsable(revision, branch, reset, build)
     if wasRejected(revision) then
         local T = require("ffi/util").template
         showMessage(
@@ -285,7 +320,7 @@ local function offerIfUsable(revision, branch, reset)
             )
         )
     else
-        offerUpdate(revision, branch, reset)
+        offerUpdate(revision, branch, reset, build)
     end
 end
 
@@ -321,6 +356,128 @@ local branch_setting = "panelsplus_development_branch"
 local function selectedBranch()
     local branch = require("src._settings").read(branch_setting)
     return Channel.validBranch(branch) and branch or Channel.default_branch
+end
+
+local function historyBuild(release, earlier_nightlies)
+    if type(release) ~= "table" or release.draft ~= false or type(release.tag_name) ~= "string" then
+        return
+    end
+    local tag = release.tag_name
+    if earlier_nightlies then
+        if
+            release.prerelease == true
+            and (tag:match("^v%d+%.%d+%.%d+%-nightly$") or tag:match("^v%d+%.%d+%.%d+%-nightly%-%d+$"))
+        then
+            return { tag = tag, no_updater = true }
+        end
+    elseif release.prerelease == false and tag:match("^v%d+%.%d+%.%d+$") then
+        local assets = uploadedAssets(release)
+        local vanilla = assets[Channel.stableAsset(tag, false)] ~= nil
+        local ocr = assets[Channel.stableAsset(tag, true)] ~= nil
+        return { tag = tag, vanilla = vanilla, ocr = ocr, no_updater = hasNoUpdater(tag) }
+    end
+end
+
+local function fetchHistory(earlier_nightlies)
+    local builds = {}
+    local page_size, page = 30, 1
+    while true do
+        local releases = fetchReleaseData(string.format("?per_page=%d&page=%d", page_size, page))
+        if not releases then
+            return
+        end
+        for _, release in ipairs(releases) do
+            local build = historyBuild(release, earlier_nightlies)
+            if build then
+                builds[#builds + 1] = build
+            end
+        end
+        if #releases < page_size then
+            break
+        end
+        page = page + 1
+    end
+    if not earlier_nightlies then
+        table.sort(builds, function(first, second)
+            return isNewer(first.tag, second.tag)
+        end)
+    end
+    return builds
+end
+
+local function showManualRelease(build)
+    local device = require("device")
+    local url = "https://github.com/KristanLaimon/PanelsPlus/releases/tag/" .. build.tag
+    local message = _("Download a package from this release and install it manually:") .. "\n\n" .. url
+    if build.no_updater then
+        message = noUpdaterNote() .. "\n\n" .. message
+    end
+    if device:canOpenLink() then
+        require("ui/uimanager"):show(require("ui/widget/confirmbox"):new({
+            text = message,
+            ok_text = _("Open release"),
+            ok_callback = function()
+                device:openLink(url)
+            end,
+        }))
+    else
+        showMessage(message)
+    end
+end
+
+local function browseBuilds(earlier_nightlies)
+    checkRemote(function()
+        return fetchHistory(earlier_nightlies)
+    end, function(builds)
+        if not builds then
+            showMessage(_("Could not load the Panels+ release history."))
+            return
+        end
+        if #builds == 0 then
+            showMessage(_("No builds are available."))
+            return
+        end
+
+        local UIManager = require("ui/uimanager")
+        local no_updater_label = _("Note: No update system")
+        local menu
+        local items = {}
+        for _, build in ipairs(builds) do
+            local label = build.tag
+            if build.no_updater then
+                label = label .. " · " .. no_updater_label
+            end
+            items[#items + 1] = {
+                text = label,
+                callback = function()
+                    menu.close_callback = nil
+                    UIManager:close(menu)
+                    if build.vanilla or build.ocr then
+                        offerIfUsable(build.tag, nil, false, build)
+                    else
+                        showManualRelease(build)
+                    end
+                end,
+            }
+        end
+        menu = require("ui/widget/menu"):new({
+            title = earlier_nightlies and _("Earlier nightly releases") or _("Stable versions"),
+            item_table = items,
+            multilines_show_more_text = true,
+            close_callback = function()
+                UIManager:close(menu)
+            end,
+        })
+        UIManager:show(menu)
+    end, true)
+end
+
+function Updates.browseStable()
+    browseBuilds()
+end
+
+function Updates.browseEarlierNightlies()
+    browseBuilds(true)
 end
 
 function Updates.branchText()

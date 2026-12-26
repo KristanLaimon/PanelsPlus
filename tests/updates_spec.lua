@@ -68,7 +68,7 @@ describe("Panels+ Updates menu", function()
                     action()
                 end,
                 dismissableRunInSubprocess = function(_, action, _, simple_string)
-                    assert.is_true(simple_string)
+                    assert.is_true(simple_string or route:sub(1, 1) == "?")
                     if cancelled then
                         return false
                     end
@@ -98,7 +98,8 @@ describe("Panels+ Updates menu", function()
             },
             ["socket.http"] = {
                 request = function(options)
-                    assert.equals(releases_api .. route, options.url)
+                    local base = route:sub(1, 1) == "?" and releases_api:sub(1, -2) or releases_api
+                    assert.equals(base .. route, options.url)
                     if request_failed then
                         return nil, "timeout"
                     end
@@ -218,12 +219,61 @@ describe("Panels+ Updates menu", function()
                 route, body = "latest", release(older, false)
                 stable.sub_item_table[2].callback()
                 local reset = UIManager._last_shown
-                assert.equals("Reset Panels+ to the latest stable release, " .. older .. "?", reset.text)
+                assert.is_true(
+                    reset.text:find("Reset Panels+ to the latest stable release, " .. older .. "?", 1, true) == 1
+                )
+                assert.is_true(reset.text:find("Note: No update system", 1, true) ~= nil)
                 reset.ok_callback()
                 UIManager._last_shown.buttons[2][1].callback()
                 assert.equals(older, chosen_tag)
                 assert.is_nil(chosen_branch)
                 assert.is_false(chosen_ocr)
+
+                route = "?per_page=30&page=1"
+                body = "["
+                    .. '{"tag_name":"v1.3.0","draft":false,"prerelease":false,'
+                    .. '"assets":[{"name":"panels_plus.koplugin.zip","state":"uploaded"}]},'
+                    .. release(newer, false)
+                    .. ","
+                    .. release("v1.7.0-nightly", true)
+                    .. "]"
+                stable.sub_item_table[4].callback()
+                local stable_items = UIManager._last_shown.item_table
+                assert.equals(2, #stable_items)
+                assert.equals(newer, stable_items[1].text)
+                assert.equals("v1.3.0 · Note: No update system", stable_items[2].text)
+                stable_items[2].callback()
+                local downgrade = UIManager._last_shown
+                assert.is_true(downgrade.text:find("install Panels+ manually", 1, true) ~= nil)
+                downgrade.ok_callback()
+                local editions = UIManager._last_shown.buttons[2]
+                assert.equals(1, #editions)
+                editions[1].callback()
+                assert.equals("v1.3.0", chosen_tag)
+                assert.is_false(chosen_ocr)
+
+                local earlier_nightly = "v1.7.0-nightly"
+                body = "["
+                    .. release("nightly", true)
+                    .. ","
+                    .. release("nightly-2026-12-26-123456789abc-" .. commit, true)
+                    .. ","
+                    .. release(earlier_nightly, true)
+                    .. "]"
+                developer[3].callback()
+                local nightly_items = UIManager._last_shown.item_table
+                assert.equals(1, #nightly_items)
+                assert.equals(earlier_nightly .. " · Note: No update system", nightly_items[1].text)
+                withModules({
+                    ["device"] = {
+                        canOpenLink = function()
+                            return false
+                        end,
+                    },
+                }, function()
+                    nightly_items[1].callback()
+                    assert.is_true(UIManager._last_shown.text:find("/releases/tag/" .. earlier_nightly, 1, true) ~= nil)
+                end)
             end)
             G_reader_settings = original_settings
             Settings.read, Settings.write = original_read, original_write

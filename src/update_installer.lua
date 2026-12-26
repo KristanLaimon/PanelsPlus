@@ -169,9 +169,12 @@ local function unpack(zip, package_dir, version, with_ocr)
         assert(reader:open(zip), reader.err)
         mkdir(package_dir)
         local seen, total_bytes, entries = {}, 0, 0
+        local legacy = version == "1.2.0" or version == "1.3.0"
+        local expected_root = legacy and "panels_plus.koplugin" or "panelsplus.koplugin"
         for entry in reader:iterate() do
             local directory = entry.mode == "directory"
-            local relative = assert(entry.path:match("^panelsplus%.koplugin/(.*)$"))
+            local root, relative = entry.path:match("^([^/]+)/(.*)$")
+            assert(root == expected_root, "Unexpected package directory")
             if directory then
                 relative = relative:gsub("/$", "")
             end
@@ -210,7 +213,10 @@ local function unpack(zip, package_dir, version, with_ocr)
         local metadata = file:read("*a")
         file:close()
         local package_version = metadata:match('version%s*=%s*"([^"]+)"')
-        assert(package_version and (not version or package_version == version), "Wrong package version")
+        assert(
+            (package_version and (not version or package_version == version)) or (legacy and not package_version),
+            "Wrong package version"
+        )
         for _, language in ipairs({ "eng", "spa" }) do
             local model = seen["data/ocr/" .. language .. "_fast.traineddata"] == "file"
             assert(model == with_ocr, "Wrong OCR edition")
@@ -239,7 +245,7 @@ function Installer.prepare(stage, revision, with_ocr, branch)
             return _("Invalid Panels+ release version.")
         end
         tag = revision
-        asset = with_ocr and "panelsplus_with_ocrmodels.koplugin.zip" or "panels_plus.koplugin.zip"
+        asset = Channel.stableAsset(revision, with_ocr)
     end
     local url = releases_url .. "/download/" .. tag .. "/" .. asset
     local zip = stage .. "/update.zip"

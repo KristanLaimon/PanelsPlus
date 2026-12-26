@@ -659,6 +659,7 @@ function Menu:addToMainMenu(menu_items)
                             return false
                         end,
                     },
+                    { text = _("Browse stable versions…"), callback = Updates.browseStable },
                 },
             },
             {
@@ -666,6 +667,7 @@ function Menu:addToMainMenu(menu_items)
                 sub_item_table = {
                     { text = _("Check latest nightly"), callback = Updates.checkDevelopment },
                     { text_func = Updates.branchText, callback = Updates.chooseBranch, keep_menu_open = true },
+                    { text = _("Earlier nightly releases…"), callback = Updates.browseEarlierNightlies },
                 },
                 separator = true,
             },
