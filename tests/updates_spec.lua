@@ -166,7 +166,14 @@ describe("Panels+ Updates menu", function()
 
             local developer = nightly.sub_item_table
             local original_settings = G_reader_settings
+            local original_read, original_write = Settings.read, Settings.write
             local saved_branch
+            Settings.read = function()
+                return saved_branch
+            end
+            Settings.write = function(_, branch)
+                saved_branch = branch
+            end
             G_reader_settings = {
                 readSetting = function()
                     return saved_branch
@@ -219,6 +226,7 @@ describe("Panels+ Updates menu", function()
                 assert.is_false(chosen_ocr)
             end)
             G_reader_settings = original_settings
+            Settings.read, Settings.write = original_read, original_write
             if not ok then
                 error(err, 0)
             end

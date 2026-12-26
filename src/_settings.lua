@@ -208,12 +208,22 @@ end
 ---
 --- @return PPSettings settings Normalized plugin settings.
 function Settings.load()
-    local settings = G_reader_settings:readSetting(Settings.key)
+    local settings = Settings.read(Settings.key)
+    local migrated_key
     for _, legacy_key in ipairs(Settings.legacy_keys) do
         if settings then
             break
         end
         settings = G_reader_settings:readSetting(legacy_key)
+        if settings then
+            migrated_key = legacy_key
+        end
+    end
+    if migrated_key then
+        Settings.save(settings)
+        if Settings.read(Settings.key) then
+            G_reader_settings:delSetting(migrated_key)
+        end
     end
     return Settings.withDefaults(settings)
 end
@@ -222,7 +232,30 @@ end
 ---
 --- @param settings PPSettings Runtime settings table.
 function Settings.save(settings)
-    G_reader_settings:saveSetting(Settings.key, settings)
+    Settings.write(Settings.key, settings)
+end
+
+function Settings.read(key)
+    local storage = require("luasettings"):open(require("datastorage"):getSettingsDir() .. "/panels_plus.lua")
+    local value = storage:readSetting(key)
+    if value == nil then
+        value = G_reader_settings:readSetting(key)
+        if value ~= nil then
+            storage:saveSetting(key, value)
+            storage:flush()
+            local saved = require("luasettings"):open(storage.file):readSetting(key)
+            if saved ~= nil then
+                G_reader_settings:delSetting(key)
+            end
+        end
+    end
+    return value
+end
+
+function Settings.write(key, value)
+    local storage = require("luasettings"):open(require("datastorage"):getSettingsDir() .. "/panels_plus.lua")
+    storage:saveSetting(key, value)
+    storage:flush()
 end
 
 return Settings

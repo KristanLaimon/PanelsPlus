@@ -158,11 +158,15 @@ local function prepareBoot(package_dir, tag)
 end
 
 local function unpack(zip, package_dir, version, with_ocr)
-    local reader = require("ffi/archiver").Reader:new()
-    if not reader:open(zip) then
-        return false
-    end
+    local reader
     local ok, err = pcall(function()
+        local available, archiver = pcall(require, "ffi/archiver")
+        if not available then
+            assert(tostring(archiver):find("module 'ffi/archiver' not found", 1, true), archiver)
+            archiver = require("src.update_zip_reader")
+        end
+        reader = archiver.Reader:new()
+        assert(reader:open(zip), reader.err)
         mkdir(package_dir)
         local seen, total_bytes, entries = {}, 0, 0
         for entry in reader:iterate() do
@@ -212,7 +216,9 @@ local function unpack(zip, package_dir, version, with_ocr)
             assert(model == with_ocr, "Wrong OCR edition")
         end
     end)
-    reader:close()
+    if reader then
+        reader:close()
+    end
     if not ok then
         require("logger").warn("Panels+ invalid update archive", err)
     end

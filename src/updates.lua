@@ -319,7 +319,7 @@ end
 local branch_setting = "panelsplus_development_branch"
 
 local function selectedBranch()
-    local branch = G_reader_settings:readSetting(branch_setting)
+    local branch = require("src._settings").read(branch_setting)
     return Channel.validBranch(branch) and branch or Channel.default_branch
 end
 
@@ -352,7 +352,7 @@ function Updates.chooseBranch(menu)
                             showMessage(_("Enter a valid Git branch name."))
                             return
                         end
-                        G_reader_settings:saveSetting(branch_setting, branch)
+                        require("src._settings").write(branch_setting, branch)
                         UIManager:close(dialog)
                         if menu then
                             menu:updateItems()
