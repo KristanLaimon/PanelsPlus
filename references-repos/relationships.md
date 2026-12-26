@@ -20,10 +20,10 @@ These ranges reproduce developer knowledge; they are not independently verified 
 
 | Relationship | Left plugin / scope | Direction | Right plugin / scope | Visibility | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| OneWay Knowledge | Panels+ 1.6.0 | → | Ink Away stable 4.5.4 and rolling `9c3574fbad5f18853f5bd37f63d5c7e5cc070f1b` | Visual | Draw, toolbar fitting, navigation and ink placement, 44 integration cases plus 48 headless KOReader scenarios per reference. [History](plugins/ink-away/history-changes.md). |
-| OneWay Knowledge | Panels+ 1.6.0 | → | Meguru stable 1.7.1, stable 1.8.10 and rolling `4d5f5fc2fa0ffa69160b4cc21e1b85ab16904e55` | Not visual (no added UI) | Uses Meguru `spreadPageAt` for panel collection and selection, 14 geometry integration cases per reference. Meguru → Panels+ awareness remains developer-declared above. [History](plugins/meguru/history-changes.md). |
-| OneWay Knowledge | Panels+ 1.6.0 | → | Kobo stable 0.4.1 and rolling `607691b84f93831111980f1537c84d4ca695e643` | Not visual (no added UI) | Routes the selected Kobo Bluetooth page-turn actions to panel navigation, 2 cases per reference. [History](plugins/kobo/history-changes.md). |
-| OneWay Knowledge | Panels+ 1.6.0 | → | LiveLight stable 1.2.0 and rolling `af2c6bac7a81a2e175319fb57af70d0cb10c31ed` | Not visual (existing LiveLight feedback remains its UI) | Routes actual LiveLight gestures while reading panels, 18 cases per reference. [History](plugins/livelight/history-changes.md). |
+| OneWay Knowledge | Panels+ 1.7.0 | → | Ink Away stable 4.5.4, stable 4.8.0 and rolling `9c3574fbad5f18853f5bd37f63d5c7e5cc070f1b` | Visual | Draw, toolbar fitting, navigation and ink placement, 44 integration cases plus 48 headless KOReader scenarios per reference. [History](plugins/ink-away/history-changes.md). |
+| OneWay Knowledge | Panels+ 1.7.0 | → | Meguru stable 1.7.1, 1.8.10, 1.10.1 and rolling `4d5f5fc2fa0ffa69160b4cc21e1b85ab16904e55` | Not visual (no added UI) | Uses Meguru `spreadPageAt` for panel collection and selection, 14 geometry integration cases per reference. Meguru → Panels+ awareness remains developer-declared above. [History](plugins/meguru/history-changes.md). |
+| OneWay Knowledge | Panels+ 1.7.0 | → | Kobo stable 0.4.1 and rolling `607691b84f93831111980f1537c84d4ca695e643` | Not visual (no added UI) | Routes the selected Kobo Bluetooth page-turn actions to panel navigation, 2 cases per reference. [History](plugins/kobo/history-changes.md). |
+| OneWay Knowledge | Panels+ 1.7.0 | → | LiveLight stable 1.2.0 and rolling `af2c6bac7a81a2e175319fb57af70d0cb10c31ed` | Not visual (existing LiveLight feedback remains its UI) | Routes actual LiveLight gestures while reading panels, 18 cases per reference. [History](plugins/livelight/history-changes.md). |
 
 ## Historical artifact references
 
@@ -334,3 +334,15 @@ The broader `./run-tests.sh --quick` run passed 11 of 13 Lua jobs, including
 dataset specs (Bloom Into You and Miss Kobayashi) failed when Lua 5.5.1 tried
 to format fractional annotation coordinates with `%d`. Python tests were
 skipped because the uv environment was unsynced.
+
+### 2026-12-26 — Stable release refresh
+
+Panels+ 1.7.0 on `main-nightly` at `8f34c2b7aecbdbb0e6f19ac7201ff80e6af97e45`,
+with KOReader source pin `035e00b21d0286325ef2e8a7e3b6326f340e2ded`.
+Added the verified Meguru 1.10.1 and Ink Away 4.8.0 stable pins and their
+versioned integration suites. The matrix above records the exact pairwise
+targets. All seven stable and four local rolling suites passed in Lua 5.5.1,
+stable first (228 cases). Each Ink Away reference also passed 48 scenarios
+and 2742 checks in headless KOReader v2026.07.1 Linux SDL with real widgets,
+loader and blitter, plus synthetic documents and timers. Device testing
+remains pending. No plugin runtime or installed copy was changed.

@@ -1,6 +1,13 @@
 # LiveLight compatibility history
 
-## Current state — 2026-11-27
+## Current state — 2026-12-26
+
+Panels+ 1.7.0 passed 18 integration cases per reference against stable
+1.2.0 and local rolling (unversioned metadata, exact v1.2.0 tag), clean on `main`
+at `af2c6bac7a81a2e175319fb57af70d0cb10c31ed`. See the 2026-12-26 entry for
+release provenance, test commands and remaining physical checks.
+
+## Previous state — 2026-11-27
 
 Stable 1.2.0 remains the latest. Canonical rolling was already current,
 clean on `main` at `af2c6bac7a81a2e175319fb57af70d0cb10c31ed` (v1.2.0).
@@ -143,3 +150,34 @@ the refresh. Scoped `run-sync-submodules.sh` checked the four upstream
 references and staged only the three changed parent pointers. The target
 working trees and indexes are clean. No plugin runtime edits, installation,
 commit, or push.
+
+
+## 2026-12-26 — Stable release refresh and integration verification
+
+Panels+ 1.7.0 on clean `main-nightly` at
+`8f34c2b7aecbdbb0e6f19ac7201ff80e6af97e45`. KOReader source pin
+`035e00b21d0286325ef2e8a7e3b6326f340e2ded`. The request covers checking
+upstream, retaining new stable references, and testing the existing integration.
+
+GitHub’s latest stable is [v1.2.0](https://github.com/ironicsans/livelight.koplugin/releases/tag/v1.2.0), published
+2026-10-18. Upstream default-branch HEAD is
+`af2c6bac7a81a2e175319fb57af70d0cb10c31ed`. The canonical rolling checkout remained
+clean on `main` at `af2c6bac7a81a2e175319fb57af70d0cb10c31ed`
+(unversioned metadata, exact v1.2.0 tag).
+
+The current pin already matches the latest version.
+
+Ran from the Panels+ root with Lua 5.5.1, stable first and local rolling last.
+
+```bash
+./run-tests.sh --compatibility-plugin=livelight --compatibility-plugin-version=1.2.0
+./run-tests.sh --compatibility-plugin=livelight --compatibility-plugin-version=rollingrelease
+```
+
+Every selected suite passed 18 cases with zero failures or skips.
+The actual LiveLight runtime registers touch zones and handles warmth,
+brightness, absent device capabilities, and suspend cleanup with host and
+device fixtures. Physical touch and frontlight behavior are pending.
+
+No runtime changes, rolling fetch, build, installation, staging or commit.
+Testing was pairwise. Full general/dataset suites were outside this refresh.

@@ -1,4 +1,16 @@
-## Current state — 2026-11-27
+## Current state — 2026-12-26
+
+Panels+ 1.7.0 passed 44 integration cases per reference against stable
+4.5.4 and 4.8.0 and local rolling (4.5.4), clean detached HEAD
+at `9c3574fbad5f18853f5bd37f63d5c7e5cc070f1b`. See the 2026-12-26 entry for
+release provenance, test commands and remaining physical checks.
+
+Each reference also passed 48 headless KOReader scenarios (2742 checks).
+Stable 4.8.0 is installed in Linux KOReader. The previous 4.5.4
+copy is backed up under `~/.config/koreader/.panelsplus-plugin-backups/ink-away.uPHoDyt4/`.
+Live testing is pending.
+
+## Previous state — 2026-11-27
 
 Stable 4.5.4 is now installed in Linux KOReader. See the deployment entry below.
 
@@ -2150,3 +2162,72 @@ Ran `./tools/plugin-compatibility/deploy.sh --plugin=ink-away --mode=stable --ve
 from the Panels+ root. The source and reference revisions are the same as
 in the preceding refresh entry. KOReader has one discoverable directory for
 this plugin under the install root. No live launch or device check was performed.
+
+
+## 2026-12-26 — Stable release refresh and integration verification
+
+Panels+ 1.7.0 on clean `main-nightly` at
+`8f34c2b7aecbdbb0e6f19ac7201ff80e6af97e45`. KOReader source pin
+`035e00b21d0286325ef2e8a7e3b6326f340e2ded`. The request covers checking
+upstream, retaining new stable references, and testing the existing integration.
+
+GitHub’s latest stable is [v4.8.0](https://github.com/EmirErtorer/ink-away.koplugin/releases/tag/v4.8.0), published
+2026-12-25. Upstream default-branch HEAD is
+`711acf07e74afbc04d1cfdf6772eda6a8673f650`. The canonical rolling checkout remained
+clean detached HEAD at `9c3574fbad5f18853f5bd37f63d5c7e5cc070f1b`
+(4.5.4).
+
+Added the unchanged upstream `stable/v4_8_0/` payload at tag commit
+`711acf07e74afbc04d1cfdf6772eda6a8673f650`. The ZIP matched the published SHA-256
+`4b8ae56ddca48d4fedcf3aa8f2a889c5c3ba6b90cfafcda2dc2e35658fc321d3`. The new version has
+its own suite entry point and uses the existing shared integration cases.
+Retained all prior local pins and suites within the five-release limit.
+
+Ran from the Panels+ root with Lua 5.5.1, stable first and local rolling last.
+
+```bash
+./run-tests.sh --compatibility-plugin=ink-away --compatibility-plugin-version=4.5.4
+./run-tests.sh --compatibility-plugin=ink-away --compatibility-plugin-version=4.8.0
+./run-tests.sh --compatibility-plugin=ink-away --compatibility-plugin-version=rollingrelease
+```
+
+Every selected suite passed 44 cases with zero failures or skips.
+The actual Ink Away modules exercise Draw, ink placement, toolbar fitting,
+panel navigation, readiness in both load orders, and cleanup with host fixtures.
+The native harness also uses real KOReader widgets, plugin loader and blitter
+with synthetic documents and timers. Physical stylus/e-ink behavior is pending.
+
+Also ran the native harness from `/usr/lib/koreader` (v2026.07.1, Linux
+SDL), selecting stable 4.5.4, stable 4.8.0, then local rolling as `TARGET`.
+Each passed 48 scenarios and 2742 checks.
+
+```bash
+env SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=dummy \
+  KO_HOME="$(mktemp -d)" ./luajit \
+  "$PANELSPLUS_ROOT/tests/compatibility_support/inkaway_native_viewport.lua" \
+  "$PANELSPLUS_ROOT" "$TARGET"
+```
+
+No runtime changes, rolling fetch, build, installation, staging or commit.
+Testing was pairwise. Full general/dataset suites were outside this refresh.
+
+## 2026-12-26 — Install stable 4.8.0 for live testing
+
+The user authorized installing the verified stable pin into Linux KOReader
+v2026.07.1 for manual testing with the Panels+ 1.7.0 working copy recorded above.
+
+Verified all 343 files in installed 4.5.4 against its deployment
+manifest. The first checks stopped before deployment because KOReader was open.
+
+Once KOReader closed, ran from the Panels+ root:
+
+```bash
+./tools/plugin-compatibility/deploy.sh --plugin=ink-away --mode=stable --version=4.8.0 --install
+```
+
+Artifact `.cache/plugin-compatibility/builds/ink-away/v4_8_0/build.4P3iCNUn/ink-away.koplugin/`.
+The only active copy is `~/.config/koreader/plugins/ink-away.koplugin/`.
+All 419 installed files match the pin and deployment manifest. The
+343 files in the backup of 4.5.4 match its original manifest.
+The prior integration suites apply to the identical payload. KOReader was
+left closed for the user to launch and test.

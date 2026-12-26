@@ -17,7 +17,7 @@ See [relationships](../../relationships.md) for declarations and exact tested tu
 Development backlog and restart handoff: [history-changes.md](history-changes.md).
 It records exact modified versions, test methods/results, installation and open live checks.
 
-## Current local reference — verified 2026-11-27
+## Prior refresh — 2026-11-27
 
 Stable 4.5.4 replaces 4.5.0. The unchanged
 [release ZIP](https://github.com/EmirErtorer/ink-away.koplugin/releases/download/v4.5.4/ink-away.koplugin-v4.5.4.zip)
@@ -51,3 +51,14 @@ https://github.com/KristanLaimon/Ink-away-documentation.git. Its site is committ
 14-page beginner-focused documentation rewrite remains local for review;
 see history entry 31. It is independent
 of the runtime plugin and contains integration guides and the full public API.
+
+## Upstream check — 2026-12-26
+
+Pinned stable [v4.8.0](https://github.com/EmirErtorer/ink-away.koplugin/releases/tag/v4.8.0) in [`stable/v4_8_0/`](stable/v4_8_0/).
+Published 2026-12-25, tag commit `711acf07e74afbc04d1cfdf6772eda6a8673f650`.
+The upstream [release ZIP](https://github.com/EmirErtorer/ink-away.koplugin/releases/download/v4.8.0/ink-away.koplugin-v4.8.0.zip)
+matches GitHub’s SHA-256 `4b8ae56ddca48d4fedcf3aa8f2a889c5c3ba6b90cfafcda2dc2e35658fc321d3`. Earlier pins are retained.
+Upstream default-branch HEAD is `711acf07e74afbc04d1cfdf6772eda6a8673f650`.
+Local rolling remains at `9c3574fbad5f18853f5bd37f63d5c7e5cc070f1b`.
+Stable 4.5.4 and 4.8.0 and local rolling passed 44 integration cases each.
+See [history](history-changes.md).

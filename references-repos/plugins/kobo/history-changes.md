@@ -1,6 +1,13 @@
 # Kobo compatibility history
 
-## Current state — 2026-11-27
+## Current state — 2026-12-26
+
+Panels+ 1.7.0 passed 2 integration cases per reference against stable
+0.4.1 and local rolling (0.4.1), clean detached HEAD
+at `607691b84f93831111980f1537c84d4ca695e643`. See the 2026-12-26 entry for
+release provenance, test commands and remaining physical checks.
+
+## Previous state — 2026-11-27
 
 Stable 0.4.1 remains the latest. Canonical rolling is clean detached HEAD
 at `607691b84f93831111980f1537c84d4ca695e643` (metadata 0.4.1). Each passed
@@ -90,3 +97,33 @@ the refresh. Scoped `run-sync-submodules.sh` checked the four upstream
 references and staged only the three changed parent pointers. The target
 working trees and indexes are clean. No plugin runtime edits, installation,
 commit, or push.
+
+
+## 2026-12-26 — Stable release refresh and integration verification
+
+Panels+ 1.7.0 on clean `main-nightly` at
+`8f34c2b7aecbdbb0e6f19ac7201ff80e6af97e45`. KOReader source pin
+`035e00b21d0286325ef2e8a7e3b6326f340e2ded`. The request covers checking
+upstream, retaining new stable references, and testing the existing integration.
+
+GitHub’s latest stable is [v0.4.1](https://github.com/OGKevin/kobo.koplugin/releases/tag/v0.4.1), published
+2026-02-20. Upstream default-branch HEAD is
+`607691b84f93831111980f1537c84d4ca695e643`. The canonical rolling checkout remained
+clean detached HEAD at `607691b84f93831111980f1537c84d4ca695e643`
+(0.4.1).
+
+The current pin already matches the latest version.
+
+Ran from the Panels+ root with Lua 5.5.1, stable first and local rolling last.
+
+```bash
+./run-tests.sh --compatibility-plugin=kobo --compatibility-plugin-version=0.4.1
+./run-tests.sh --compatibility-plugin=kobo --compatibility-plugin-version=rollingrelease
+```
+
+Every selected suite passed 2 cases with zero failures or skips.
+The actual Kobo Bluetooth actions dispatch next and previous panel navigation.
+Dispatcher and hardware are fixtures. Physical Bluetooth is pending.
+
+No runtime changes, rolling fetch, build, installation, staging or commit.
+Testing was pairwise. Full general/dataset suites were outside this refresh.

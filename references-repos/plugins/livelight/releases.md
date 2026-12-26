@@ -25,3 +25,11 @@ reference tests, not unversioned deployment support.
 
 See [history](history-changes.md) and [relationships](../../relationships.md)
 for actual reference-backed results and physical-device limitations.
+
+## Upstream check — 2026-12-26
+
+GitHub still reports [v1.2.0](https://github.com/ironicsans/livelight.koplugin/releases/tag/v1.2.0) as the latest stable.
+Upstream default-branch HEAD is `af2c6bac7a81a2e175319fb57af70d0cb10c31ed`.
+Local rolling remains at `af2c6bac7a81a2e175319fb57af70d0cb10c31ed`.
+Stable 1.2.0 and local rolling passed 18 integration cases each.
+See [history](history-changes.md).

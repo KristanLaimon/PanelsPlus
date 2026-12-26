@@ -1,6 +1,17 @@
 # Meguru compatibility history
 
-## Current state — 2026-11-27
+## Current state — 2026-12-26
+
+Panels+ 1.7.0 passed 14 integration cases per reference against stable
+1.7.1, 1.8.10, and 1.10.1 and local rolling (1.8.10), clean detached HEAD
+at `4d5f5fc2fa0ffa69160b4cc21e1b85ab16904e55`. See the 2026-12-26 entry for
+release provenance, test commands and remaining physical checks.
+
+Stable 1.10.1 is installed in Linux KOReader. The previous 1.8.10
+copy is backed up under `~/.config/koreader/.panelsplus-plugin-backups/meguru.yYmtUwfs/`.
+Live testing is pending.
+
+## Previous state — 2026-11-27
 
 Stable 1.8.10 is now installed in Linux KOReader. The local fork is disabled. See the deployment entry below.
 
@@ -163,3 +174,62 @@ Ran `./tools/plugin-compatibility/deploy.sh --plugin=meguru --mode=stable --vers
 from the Panels+ root. The source and reference revisions are the same as
 in the preceding refresh entry. KOReader has one discoverable directory for
 this plugin under the install root. No live launch or device check was performed.
+
+
+## 2026-12-26 — Stable release refresh and integration verification
+
+Panels+ 1.7.0 on clean `main-nightly` at
+`8f34c2b7aecbdbb0e6f19ac7201ff80e6af97e45`. KOReader source pin
+`035e00b21d0286325ef2e8a7e3b6326f340e2ded`. The request covers checking
+upstream, retaining new stable references, and testing the existing integration.
+
+GitHub’s latest stable is [v1.10.1](https://github.com/Craftwork2720/meguru/releases/tag/v1.10.1), published
+2026-12-21. Upstream default-branch HEAD is
+`5f63e5d8fb7c4bade3d162de28d24634c1888b28`. The canonical rolling checkout remained
+clean detached HEAD at `4d5f5fc2fa0ffa69160b4cc21e1b85ab16904e55`
+(1.8.10).
+
+Added the unchanged upstream `stable/v1_10_1/` payload at tag commit
+`d3a0a629ee8d6b08f8f178aad71d7281f65c474b`. The ZIP matched the published SHA-256
+`081fb9d79efe6c478cdf77d0bfea7e9a6218663f431a5a6d9e601ec18ba00cb3`. The new version has
+its own suite entry point and uses the existing shared integration cases.
+Retained all prior local pins and suites within the five-release limit.
+
+Ran from the Panels+ root with Lua 5.5.1, stable first and local rolling last.
+
+```bash
+./run-tests.sh --compatibility-plugin=meguru --compatibility-plugin-version=1.7.1
+./run-tests.sh --compatibility-plugin=meguru --compatibility-plugin-version=1.8.10
+./run-tests.sh --compatibility-plugin=meguru --compatibility-plugin-version=1.10.1
+./run-tests.sh --compatibility-plugin=meguru --compatibility-plugin-version=rollingrelease
+```
+
+Every selected suite passed 14 cases with zero failures or skips.
+The actual document and spread modules drive panel selection and crop bounds
+for both reading directions, both halves, and single-page fallback. KOReader
+geometry, panel detection, and screen input are fixtures. Live spread rendering
+and gestures are pending.
+
+No runtime changes, rolling fetch, build, installation, staging or commit.
+Testing was pairwise. Full general/dataset suites were outside this refresh.
+
+## 2026-12-26 — Install stable 1.10.1 for live testing
+
+The user authorized installing the verified stable pin into Linux KOReader
+v2026.07.1 for manual testing with the Panels+ 1.7.0 working copy recorded above.
+
+Verified all 65 files in installed 1.8.10 against its deployment
+manifest. The first checks stopped before deployment because KOReader was open.
+
+Once KOReader closed, ran from the Panels+ root:
+
+```bash
+./tools/plugin-compatibility/deploy.sh --plugin=meguru --mode=stable --version=1.10.1 --install
+```
+
+Artifact `.cache/plugin-compatibility/builds/meguru/v1_10_1/build.44FUn7WV/meguru.koplugin/`.
+The only active copy is `~/.config/koreader/plugins/meguru.koplugin/`.
+All 70 installed files match the pin and deployment manifest. The
+65 files in the backup of 1.8.10 match its original manifest.
+The prior integration suites apply to the identical payload. KOReader was
+left closed for the user to launch and test.
