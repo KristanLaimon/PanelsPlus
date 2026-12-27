@@ -79,7 +79,7 @@ function NativePanelZoom:restoreNativePanelSetting()
     end
 end
 
---- Register the touch zone for the chosen gesture, or remove it for long press.
+--- Register the entry gesture and the optional Magnifier hold-priority zone.
 --- KOReader's Gestures plugin claims two-finger taps in four large corner
 --- zones (zoom in and out by default), so on a page Panels+ takes priority
 --- over those; their actions are still available from other gestures.
@@ -89,7 +89,11 @@ function NativePanelZoom:applyPanelGesture()
         self:restoreNativePanelSetting()
     end
     local ui = self.ui
-    if self:opensOnHold() or not ui or not ui.registerTouchZones then
+    if self:opensOnHold() then
+        require("src.plugins-support.magnifier").registerReaderHoldPriority(self)
+        return
+    end
+    if not ui or not ui.registerTouchZones then
         return
     end
     self._panels_plus_zones = {

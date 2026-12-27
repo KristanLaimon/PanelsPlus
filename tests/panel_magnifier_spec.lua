@@ -14,45 +14,6 @@ describe("Panel magnifier", function()
         assert.is_false(viewer:isMagnifierActive())
     end)
 
-    it("shows the magnifier button in its mode and lets it toggle or open settings", function()
-        local settings = Settings.withDefaults({})
-        local saves, opens = 0, 0
-        local viewer = PanelViewer:new({
-            buttons_visible = true,
-            panel_refresh_settings = settings,
-            getPanelViewportSize = function()
-                return 400, 600
-            end,
-            panel_zoom_save_callback = function()
-                saves = saves + 1
-            end,
-            magnifier_config_callback = function()
-                opens = opens + 1
-            end,
-        })
-        local bb = { paintRoundedRect = function() end, paintRect = function() end }
-        viewer:paintMagnifierButton(bb)
-        assert.is_nil(viewer._magnifier_button_rect)
-        settings.panel_zoom_mode, settings.magnifier_enabled = "magnifier", true
-        viewer.panel_zoom_settings = { panel_zoom_mode = "magnifier" }
-        viewer._image_wg = { dimen = { x = 0, y = 0, w = 400, h = 600 } }
-        viewer:paintZoomSlider(bb)
-        assert.is_nil(viewer._zoom_slider_rect)
-        viewer:paintMagnifierButton(bb)
-        local rect = viewer._magnifier_button_rect
-        assert.is_not_nil(rect)
-        local pos = { x = rect.x + rect.w / 2, y = rect.y + rect.h / 2 }
-        assert.is_true(viewer:onGesture({ ges = "tap", pos = pos }))
-        assert.is_false(settings.magnifier_enabled)
-        assert.equals(1, saves)
-        assert.is_true(viewer:onGesture({ ges = "hold", pos = pos }))
-        assert.is_true(viewer:onGesture({ ges = "hold_release", pos = pos }))
-        assert.equals(1, opens)
-        settings.panel_zoom_mode = "slider"
-        viewer:paintMagnifierButton(bb)
-        assert.is_nil(viewer._magnifier_button_rect)
-    end)
-
     it("keeps the viewer's double-tap preference explicit when switching modes", function()
         local settings = { panel_zoom_mode = "magnifier", magnifier_enabled = true }
         local viewer = PanelViewer:new({ panel_refresh_settings = settings })
@@ -74,7 +35,6 @@ describe("Panel magnifier", function()
                 panel_zoom_mode = "magnifier",
                 magnifier_enabled = true,
                 magnifier_provider = "panels_plus",
-                magnifier_zoom = 3,
             },
             _image_wg = {
                 dimen = { x = 10, y = 20 },
@@ -103,6 +63,8 @@ describe("Panel magnifier", function()
         assert.is_true(v:onGesture({ ges = "double_tap", pos = { x = 200, y = 300 } }))
         assert.equals(0.5, v._center_x_ratio)
         assert.is_nil(v._gesture_zoom_restore)
+        assert.is_true(v:zoomMagnifierSelection({ x = 100, y = 200, w = 50, h = 50 }))
+        assert.equals(11, zoom)
     end)
 
     it("renders and dismisses the native bubble without optional plugins", function()
@@ -132,7 +94,7 @@ describe("Panel magnifier", function()
         end
         local ok, err = pcall(function()
             local v = PanelViewer:new({
-                panel_refresh_settings = { panel_zoom_mode = "magnifier", magnifier_enabled = true, magnifier_zoom = 3 },
+                panel_refresh_settings = { panel_zoom_mode = "magnifier", magnifier_enabled = true },
                 reader_ui = {},
                 _image_wg = { _bb = buffer(600, 800), dimen = { x = 0, y = 0 } },
             })
@@ -148,6 +110,68 @@ describe("Panel magnifier", function()
             v:onGesture({ ges = "double_tap", pos = { x = 100, y = 100 } })
             assert.is_nil(v._magnifier_bubble)
             assert.equals(2, freed)
+            v:onGesture({ ges = "double_tap", pos = { x = 300, y = 300 } })
+            assert.is_not_nil(v._magnifier_bubble)
+            assert.equals(80, v._magnifier_last_selection.x)
+            v:clearMagnifierBubble()
+        end)
+        blit.new, render.scaleBlitBuffer = old_new, old_scale
+        if not ok then
+            error(err)
+        end
+    end)
+
+    it("fits each selected rectangle to the bubble without a fixed zoom level", function()
+        local adapter = require("src.plugins-support.magnifier")
+        local blit, render = require("ffi/blitbuffer"), require("ui/renderimage")
+        local old_new, old_scale = blit.new, render.scaleBlitBuffer
+        local out_w, out_h
+        local function buffer(w, h)
+            return {
+                getWidth = function()
+                    return w
+                end,
+                getHeight = function()
+                    return h
+                end,
+                getType = function()
+                    return 1
+                end,
+                blitFrom = function() end,
+                free = function() end,
+            }
+        end
+        blit.new = buffer
+        render.scaleBlitBuffer = function(_, _, w, h)
+            out_w, out_h = w, h
+            return buffer(w, h)
+        end
+        local ok, err = pcall(function()
+            local viewer = { _image_wg = { _bb = buffer(600, 800), dimen = { x = 0, y = 0 } } }
+            local engine = {
+                bubbleSpan = function()
+                    return 400, 300, 2
+                end,
+                placeBubble = function()
+                    return 0, 0
+                end,
+            }
+            local first = adapter.makeBubble(viewer, { x = 20, y = 30, w = 100, h = 100 }, engine)
+            assert.is_not_nil(first)
+            assert.equals(300, out_w)
+            assert.equals(300, out_h)
+            first.tile:free()
+            local second = adapter.makeBubble(viewer, { x = 20, y = 30, w = 200, h = 100 }, engine)
+            assert.is_not_nil(second)
+            assert.equals(400, out_w)
+            assert.equals(200, out_h)
+            second.tile:free()
+            local third = adapter.makeBubble(viewer, { x = 20, y = 30, w = 50, h = 50 }, engine)
+            assert.is_not_nil(third)
+            assert.equals(300, out_w)
+            assert.equals(300, out_h)
+            assert.equals(6, out_w / 50)
+            third.tile:free()
         end)
         blit.new, render.scaleBlitBuffer = old_new, old_scale
         if not ok then
@@ -201,7 +225,7 @@ describe("Panel magnifier", function()
         end
         local ok, err = pcall(function()
             local v = PanelViewer:new({
-                panel_refresh_settings = { panel_zoom_mode = "magnifier", magnifier_enabled = true, magnifier_zoom = 3 },
+                panel_refresh_settings = { panel_zoom_mode = "magnifier", magnifier_enabled = true },
                 image = native,
                 _image_wg = { _bb = buffer(600, 800), dimen = { x = 0, y = 0 } },
             })
@@ -318,56 +342,6 @@ describe("Panel magnifier", function()
         menu = UIManager._last_shown
         assert.equals("Smart", menu.item_table[1].mandatory)
         assert.is_nil(menu.item_table[2])
-        c:showMagnifierButtonSettings({})
-        UIManager._last_shown.item_table[1].callback()
-        assert.is_false(c.settings.magnifier_button_enabled)
-        assert.equals(4, saved)
-    end)
-
-    it("uses a square preview for button resizing and saves the normalized size", function()
-        local settings = {}
-        local v = PanelViewer:new({
-            panel_refresh_settings = settings,
-            buttons_visible = true,
-            _magnifier_button_rect = { x = 100, y = 100, w = 80, h = 80 },
-            getPanelViewportSize = function()
-                return 400, 600
-            end,
-            update = function() end,
-        })
-        v:startMagnifierPositioning(nil, true)
-        v:onGesture({ ges = "pan", start_pos = { x = 180, y = 140 }, pos = { x = 220, y = 140 } })
-        assert.equals(120, v._magnifier_positioning.width)
-        assert.equals(120, v._magnifier_positioning.height)
-        v:finishMagnifierPositioning(true)
-        assert.equals(0.3, settings.magnifier_button_size)
-    end)
-
-    it("edits a zoom slot and keeps its current selection", function()
-        local settings = Settings.withDefaults({})
-        local controller = setmetatable(
-            { settings = settings, saveSettings = function() end },
-            { __index = Controller }
-        )
-        local old_spin = package.loaded["ui/widget/spinwidget"]
-        package.loaded["ui/widget/spinwidget"] = {
-            new = function(_, options)
-                return options
-            end,
-        }
-        local ok, err = pcall(function()
-            controller:showMagnifierButtonSettings({})
-            local menu = UIManager._last_shown
-            menu:onMenuHold(menu.item_table[6])
-            local spin = UIManager._last_shown
-            assert.equals(3, spin.value)
-            spin.callback({ value = 3.5 })
-            assert.equals(3.5, settings.magnifier_zoom_slot_2)
-            assert.equals(3.5, settings.magnifier_zoom)
-        end)
-        package.loaded["ui/widget/spinwidget"] = old_spin
-        if not ok then
-            error(err)
-        end
+        assert.equals(3, saved)
     end)
 end)

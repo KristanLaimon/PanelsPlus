@@ -213,6 +213,35 @@ describe("Panel gesture zoom", function()
         assert.equals(2, returns)
     end)
 
+    it("moves the slider with one long-press drag and saves on release", function()
+        local saves = 0
+        local settings = { panel_zoom_slider_x = 80 / 360, panel_zoom_slider_y = 0.2 }
+        local viewer = PanelViewer:new({
+            buttons_visible = true,
+            panel_zoom_settings = settings,
+            panel_zoom_save_callback = function()
+                saves = saves + 1
+            end,
+            _zoom_slider_rect = { x = 80, y = 100, w = 40, h = 100 },
+            getPanelViewportSize = function()
+                return 400, 600
+            end,
+            update = function() end,
+        })
+        assert.is_true(viewer:onGesture({ ges = "touch", pos = { x = 90, y = 120 } }))
+        assert.is_nil(settings.panel_zoom_factor)
+        assert.is_true(viewer:onGesture({ ges = "hold", pos = { x = 90, y = 120 } }))
+        assert.is_false(viewer.buttons_visible)
+        viewer:onGesture({ ges = "hold_pan", pos = { x = 190, y = 220 } })
+        assert.equals(80 / 360, settings.panel_zoom_slider_x)
+        viewer:onGesture({ ges = "hold_pan_release", pos = { x = 190, y = 220 } })
+        assert.equals(180 / 360, settings.panel_zoom_slider_x)
+        assert.equals(200 / 500, settings.panel_zoom_slider_y)
+        assert.equals(1, saves)
+        assert.is_true(viewer.buttons_visible)
+        assert.is_nil(viewer._zoom_slider_positioning)
+    end)
+
     it("uses the configured slider limits", function()
         local zoom = require("src._panelzoom")
         local min, max = zoom.range({ panel_zoom_slider_min = 0.1, panel_zoom_slider_max = 8 })
@@ -528,7 +557,7 @@ describe("Panel gesture zoom", function()
             end,
         }
         local items = menu.panelZoomItems(controller)
-        assert.equals(10, #items)
+        assert.equals(9, #items)
         assert.equals("Disabled", items[1].mandatory_func())
         items[1].callback()
         assert.equals("Enabled", menu.panelZoomItems(controller)[1].mandatory_func())
@@ -543,12 +572,12 @@ describe("Panel gesture zoom", function()
         assert.equals(4, saves)
         items[8].callback()
         assert.equals("in_config", controller.settings.panel_zoom_mode)
-        assert.equals(18, #items)
-        items[18].callback()
+        assert.equals(17, #items)
+        items[17].callback()
         assert.equals(5, controller.settings.panel_zoom_factor)
         assert.equals(5, require("src._panelzoom").factor(controller.settings.panel_zoom_factor))
         items[7].callback()
-        assert.equals(10, #items)
+        assert.equals(9, #items)
     end)
 
     it("keeps the settings proxy empty, live in both directions, and rejects other settings", function()
@@ -736,8 +765,8 @@ describe("Panel gesture zoom", function()
         assert.is_false(viewer:handleZoomSliderGesture({ ges = "touch", pos = { x = 50, y = 200 } }))
         assert.equals(1, saves)
         viewer:handleZoomSliderGesture({ ges = "touch", pos = { x = 210, y = 200 } })
-        viewer:handleZoomSliderGesture({ ges = "hold", pos = { x = 210, y = 200 } })
-        viewer:handleZoomSliderGesture({ ges = "hold_release", pos = { x = 210, y = 200 } })
+        viewer:onGesture({ ges = "hold", pos = { x = 210, y = 200 } })
+        viewer:onGesture({ ges = "hold_release", pos = { x = 210, y = 200 } })
         assert.is_nil(viewer._zoom_slider_dragging)
         viewer:handleZoomSliderGesture({ ges = "touch", pos = { x = 210, y = 200 } })
         assert.is_false(viewer:handleZoomSliderGesture({ ges = "touch", pos = { x = 50, y = 200 } }))

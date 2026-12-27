@@ -2,27 +2,26 @@
 
 ## Current state — 2026-12-26
 
-Panels+ 1.7.0 on `main-nightly` at base
-`68a75096d30af53d3944d21196155cfef4e7eec8` now has an uncommitted panel
-magnifier, shared widget editor, settings, tests and Magnifier compatibility
-adapter. The pre-existing `.gitmodules` and Magnifier gitlink remain staged;
-the stable reference and history are untracked. Magnifier 0.3.0 stable is the
-unaltered tag snapshot and its rolling checkout is clean on `main` at
-`16f706ef4c2b541eaaaac1939f6064a2704c6df1`. KOReader reference is
-`035e00b21d0286325ef2e8a7e3b6326f340e2ded`; actual device/version unknown.
-The default Zooming mode is Slider; the magnifier is off until the user selects
-Magnifier as the third mode. Its button settings live in Zoom settings. Smart
-is the default provider and selects Magnifier only when both plugin instances
-are available and Magnifier is enabled; otherwise Panels+ draws the bubble.
+Panels+ 1.7.0 is on `main-nightly` at base
+`60350b70c1c7e093ec757a4033910ee3da8d632b`, with the current magnifier redesign
+uncommitted. Magnifier stable 0.3.0 is the unaltered tag snapshot; canonical
+rolling is clean on `main` at `16f706ef4c2b541eaaaac1939f6064a2704c6df1`.
+KOReader reference is `035e00b21d0286325ef2e8a7e3b6326f340e2ded`; live
+host/device version is unknown. Magnifier remains a third Zooming mode, off
+by default. Two-finger rectangle selection determines magnification; the
+former circular button and fixed magnification settings have been removed.
+The mode has no floating settings window. Provider selection remains under
+Meguru/Magnifier Config. Smart selects the Magnifier engine when both
+dependencies are available, otherwise Panels+.
 
-Stable and rolling reference suites each passed three checks, using actual
-Magnifier engine, zoom and plugin lifecycle code with Meguru, KOReader UI and
-pixel buffers simulated. This does not establish full three-plugin coexistence
-or physical input behavior. Targeted tests pass; the broad `--quicker` run has
-one pre-existing teardown failure (656 passed, 1 failed) reproduced using the
-unchanged HEAD `main.lua`. No target source was changed and no installation,
-publication or commit occurred. Live KOReader and multitouch e-ink validation,
-especially cross-protocol touch tracking, remain pending; see the latest entry.
+The selected stable and rolling reference suites each pass four cases using
+actual Magnifier modules and pinned host touch-zone routing, with remaining
+UI and Meguru fixtures. The focused suite
+passes 85 with one LuaJIT-only case skipped, which also passes under LuaJIT.
+The broad run passes 661, skips one and retains the previously reproduced
+reader-teardown failure. Stable Magnifier v0.3.0 is installed in Linux KOReader from the verified
+pin. No target source was changed. Physical KOReader and Kindle checks remain
+pending; see the latest entry.
 
 ## 2026-12-26 — Rolling checkout added
 
@@ -230,3 +229,149 @@ LuaJIT-only sampling tested separately. The first broad run reported the known
 pre-existing teardown failure and one menu test assuming the previous two
 modes; the latter expectation was updated to assert all three modes. Final
 results and any remaining live-device checks are reported below.
+
+Final verification for this follow-up: the focused menu/panel suite passed
+79 checks with one LuaJIT-only case skipped; the LuaJIT magnifier suite passed
+11 without skips. Stable Magnifier v0.3.0 and rolling each passed three
+reference-backed cases, in that order. `./run-tests.sh --quicker` passed 662,
+skipped one FFI-only case and retained the single previously reproduced
+reader-teardown failure; no other failure remained. Targeted Luacheck and
+`git diff --check` passed. Rendered the opaque provider SVG with `rsvg-convert`
+to a temporary PNG and inspected it. No installation or live-device check was
+performed. Restart KOReader to load the changed development plugin; the user
+will validate on desktop and Kindle.
+
+## 2026-12-26 — Rectangle-determined zoom and floating configuration
+
+Panels+ 1.7.0 is on `main-nightly` at `60350b70c1c7e093ec757a4033910ee3da8d632b`;
+the existing history had uncommitted updates at the start of this follow-up.
+Magnifier 0.3.0 stable remains the tag snapshot and rolling is clean on `main`
+at `16f706ef4c2b541eaaaac1939f6064a2704c6df1`. The KOReader source reference
+is `035e00b21d0286325ef2e8a7e3b6326f340e2ded`; live host/device unverified.
+The user removed the need for zoom presets and the circular button, and asked
+for a floating settings window on long-pressing the Magnifier zooming mode.
+Implement and test in Panels+ only; do not modify Magnifier or install builds.
+
+
+Removed the `magnifier_zoom` and preset settings and the entire circular-button
+UI, position/size editor, callbacks, icon and associated tests. The existing
+slider widget editor remains. Both native and Magnifier-engine paths now fit
+the selected crop to the available bubble, deriving the effective scale from
+the rectangle instead of the plugin's zoom setting. The fallback full-view
+zoom also derives its factor from the rectangle. To avoid a hidden fixed zoom,
+double tap dismisses the current result or reopens the last selection; before a
+selection it does not create an arbitrary rectangle. Panel navigation clears
+the remembered rectangle. Two-finger tracking, moving selection and provider
+fallback are retained.
+
+Magnifier is labeled `Magnifier: (Long press to config)`. Holding that option
+opens a `ButtonDialog`, matching Slider settings; its provider selector is also
+available in Meguru/Magnifier Config. Tests reproduce long-press navigation,
+provider selection, both rectangle shapes, uncapped fallback zoom and replay.
+`./run-tests.sh --quick` for the panel, menu, gesture, topbar and real host
+tracker specifications passed 85, skipped one LuaJIT-only check; the LuaJIT
+panel suite passed 9. Stable v0.3.0 then rolling each passed 3 reference-backed
+checks. The complete `--quicker` unit run passed 661, skipped one, and retained
+the baseline `closes a panel window on reader teardown even without
+CloseDocument` failure, reproduced against unchanged HEAD in the prior entry.
+Targeted Luacheck and `git diff --check` passed. No installation or live Kindle
+validation occurred; restart KOReader before validating the changes.
+
+
+## 2026-12-26 — Remove magnifier mode settings window
+
+The user removed the remaining floating settings dialog and long-press action:
+Zoom settings now labels the third mode simply `Magnifier`. Provider selection
+remains in More Config → Meguru/Magnifier Config; two-finger selection and
+rectangle-determined magnification are unchanged. Panels+ 1.7.0 remains on
+`main-nightly` base `60350b70c1c7e093ec757a4033910ee3da8d632b` with the
+preceding redesign and this follow-up uncommitted. Magnifier 0.3.0 stable and
+clean rolling `main` at `16f706ef4c2b541eaaaac1939f6064a2704c6df1` and the
+KOReader source pin `035e00b21d0286325ef2e8a7e3b6326f340e2ded` are unchanged.
+Focused menu, topbar, viewer and zoom tests passed 78 with one FFI-only case
+skipped under plain Lua; no target changes, build, installation or live-device
+validation. The previously reported full-suite teardown failure was not rerun
+for this menu-only follow-up.
+
+## 2026-12-26 — Stable deployment requested
+
+The user requested installing stable Magnifier instead of the rolling checkout.
+Panels+ 1.7.0 is on `main-nightly` at `60350b70c1c7e093ec757a4033910ee3da8d632b`;
+the existing Panels+ changes and prior history are staged and preserved. The
+stable v0.3.0 snapshot matches all 15 Git tag blobs at commit
+`16f706ef4c2b541eaaaac1939f6064a2704c6df1`; rolling `main` at that SHA is
+clean. The pinned KOReader reference is `035e00b21d0286325ef2e8a7e3b6326f340e2ded`;
+the live KOReader version remains unknown. No canonical or disabled Magnifier
+folder was found and no KOReader process was detected. The installer plan
+selects the stable snapshot and `plugins/magnifier.koplugin`. Stable then rolling
+reference suites each passed 3 module-level cases with host/Meguru fixtures.
+Live device and full plugin coexistence validation remain pending. Installation
+is the next step and requires permission to write outside the workspace.
+
+
+### Stable deployment completed
+
+Ran `./tools/plugin-compatibility/deploy.sh --plugin=magnifier --mode=stable
+--version=0.3.0 --install` with permission to write outside the workspace.
+The installer built
+`.cache/plugin-compatibility/builds/magnifier/v0_3_0/build.7uZh5FhO/magnifier.koplugin/`
+and installed `~/.config/koreader/plugins/magnifier.koplugin/`. The backup
+directory `~/.config/koreader/.panelsplus-plugin-backups/magnifier.mwZEX4te/`
+is empty because no prior Magnifier copy was found. A SHA-256 inventory
+comparison verified that all 15 installed payload files match the stable pin;
+installer metadata is additional. KOReader's `plugins_disabled` setting is
+empty. KOReader was not running at installation; restart and live validation
+remain pending. The clean rolling checkout and Panels+ staged changes were not
+modified, staged, committed, or published by this deployment.
+
+## 2026-12-26 — Magnifier intercepts panel-entry long press
+
+After installing stable Magnifier 0.3.0, the user reports long press opens its
+bubble instead of entering Panels+. Panels+ 1.7.0 is on `main-nightly` at
+`60350b70c1c7e093ec757a4033910ee3da8d632b`; prior source changes are staged and
+preserved and this history has additional unstaged deployment notes. Magnifier
+stable is installed from the unmodified v0.3.0 tag at
+`16f706ef4c2b541eaaaac1939f6064a2704c6df1`; rolling `main` is clean at that
+same SHA. KOReader source reference is
+`035e00b21d0286325ef2e8a7e3b6326f340e2ded`; running KOReader/device versions
+are unknown.
+
+The selected target's real `wrapHighlight` wraps `highlight.onHold` and calls
+`Engine.start` before the previous handler, so its bubble can consume the hold
+before Panels+'s `onPanelZoom` hook runs. Investigating a Panels+-owned reader
+touch zone ordered before `readerhighlight_hold`; it must defer when Panels+
+is disabled, a different entry gesture is selected, or no panel opens, and must
+not affect holds within an open panel. No target edits or reinstallation are
+planned. Live validation will remain a separate check.
+
+### Reader-hold priority implementation and verification
+
+Added a Panels+-owned reader touch zone ordered before KOReader's
+`readerhighlight_hold`. It is active only when the reader is the topmost
+visible widget, Panels+ is enabled and configured for hold entry, the reader
+is paging, and an enabled Magnifier instance exposes the observed wrapper. It
+calls the existing Panels+ panel opener and lets KOReader's original zone run
+when no panel opens. Switching entry gestures or closing the reader unregisters
+the zone; a disabled/missing/incompatible Magnifier, a disabled Panels+ or an
+open panel leaves the normal gesture route in control. Magnifier's settings,
+source, and installed payload are unchanged. When both plugins want the same
+hold, Panels+ takes priority; Magnifier still receives it if Panels+ is disabled,
+uses two-finger panel entry, or cannot open a panel.
+
+The new stable-reference test first failed before implementation because no
+priority zone existed. After the change, `./run-tests.sh
+--compatibility-plugin=magnifier --compatibility-plugin-version=0.3.0` and then
+`--compatibility-plugin-version=rollingrelease` passed 4 cases each. The new
+case loads the selected Magnifier's actual `wrapHighlight`, and the pinned
+KOReader InputContainer, DepGraph and GestureRange; geometry, rendering,
+Magnifier Engine.start and topmost UI are fixtures. It covers both wrapper load
+orders, original-zone fallback, absent/disabled target, disabled Panels+,
+different panel-entry gesture, topmost-window gate and unregistering. Full
+real plugin load, device input and visual behavior remain untested. The related
+Panels+ native-entry, reader gesture, embedded-image and plugin-support run
+passed 41 with one FFI-only skip. Targeted StyLua, Luacheck and `git diff
+--check` passed. Live verification after restarting KOReader remains pending;
+no target installation or source changes were made for this fix.
+The reference-backed case also verifies that releases after a Panels+ entry
+hold reach the original release handler, while releases owned by Magnifier are
+consumed by its actual wrapper. Stable and rolling each still pass all 4 cases.

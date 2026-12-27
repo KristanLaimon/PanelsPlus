@@ -335,12 +335,8 @@ return function(PanelViewer)
     --- Apply document inversion only to image pixels, leaving letterboxing to night mode.
     function PanelViewer:paintTo(bb, x, y)
         if
-            (
-                self._zoom_slider_dragging
-                or self._zoom_slider_positioning
-                or self._magnifier_selection
-                or self._magnifier_positioning
-            ) and Device:isKindle()
+            (self._zoom_slider_dragging or self._zoom_slider_positioning or self._magnifier_selection)
+            and Device:isKindle()
         then
             -- The e-ink controller may still be reading the previous drag frame.
             UIManager:waitForVSync()
@@ -382,9 +378,8 @@ return function(PanelViewer)
         end
         self:paintZoomSlider(bb)
         self:paintMagnifierSelection(bb)
-        self:paintMagnifierButton(bb)
-        if self._zoom_slider_positioning or self._magnifier_positioning then
-            local editing = self._zoom_slider_positioning or self._magnifier_positioning
+        if self._zoom_slider_positioning then
+            local editing = self._zoom_slider_positioning
             local Blitbuffer = require("ffi/blitbuffer")
             local TextWidget = require("ui/widget/textwidget")
             local Font = require("ui/font")
@@ -392,15 +387,20 @@ return function(PanelViewer)
             local height = Screen:scaleBySize(80)
             bb:paintRect(0, 0, width, height, Blitbuffer.COLOR_WHITE)
             bb:paintRect(0, height - 1, width, 1, Blitbuffer.COLOR_BLACK)
-            for _, item in ipairs({
-                {
-                    editing.resize and _("Drag widget edges to resize...") or _("Changing widget position..."),
-                    0.5,
-                    8,
-                },
-                { editing.resize and _("Save size") or _("Save position"), 0.25, 44 },
-                { _("Cancel, go back"), 0.75, 44 },
-            }) do
+            local instructions = editing.direct_drag
+                    and {
+                        { _("Drag to move the zoom slider; release to save"), 0.5, 8 },
+                    }
+                or {
+                    {
+                        editing.resize and _("Drag widget edges to resize...") or _("Changing widget position..."),
+                        0.5,
+                        8,
+                    },
+                    { editing.resize and _("Save size") or _("Save position"), 0.25, 44 },
+                    { _("Cancel, go back"), 0.75, 44 },
+                }
+            for _, item in ipairs(instructions) do
                 local text = TextWidget:new({ text = item[1], face = Font:getFace("cfont", 16) })
                 text:paintTo(bb, math.floor(width * item[2] - text:getSize().w / 2), Screen:scaleBySize(item[3]))
                 text:free()

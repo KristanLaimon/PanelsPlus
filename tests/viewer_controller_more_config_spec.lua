@@ -123,36 +123,31 @@ describe("ViewerController page-turn animation settings", function()
         assert.equals(2, saved:callCount())
     end)
 
-    it("selects magnifier as the third zooming mode and opens its button settings", function()
+    it("selects magnifier without a long-press settings dialog", function()
         local controller = makeController(Settings.withDefaults({}))
         local viewer = { update = function() end }
         controller:showPanelZoomMenu(viewer)
         local menu = shownOcrMenu()
-        local mode, button_settings
+        local mode
         for _, item in ipairs(menu.item_table) do
             if item.id == "magnifier_mode" then
                 mode = item
             end
-            if item.id == "magnifier_button_settings" then
-                button_settings = item
-            end
         end
         assert.is_not_nil(mode)
-        assert.is_not_nil(button_settings)
+        assert.equals("○ Magnifier", mode.text)
+        assert.is_nil(mode.hold_callback)
         assert.is_false(mode.checked_func())
         mode.callback()
         assert.equals("magnifier", controller.settings.panel_zoom_mode)
         assert.is_true(controller.settings.magnifier_enabled)
         menu = shownOcrMenu()
         for _, item in ipairs(menu.item_table) do
-            if item.id == "magnifier_button_settings" then
-                item.callback()
-                break
+            if item.id == "magnifier_mode" then
+                assert.equals("◉ Magnifier", item.text)
+                assert.is_nil(item.hold_callback)
             end
         end
-        assert.equals("Magnifier button settings", UIManager._last_shown.title)
-        UIManager._last_shown.close_callback()
-        assert.equals("Zoom settings", shownOcrMenu().title)
     end)
 
     it("previews transparency and restores it when dismissed", function()

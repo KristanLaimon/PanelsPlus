@@ -329,10 +329,7 @@ function EmbeddedImage:showEmbeddedImagePanelsForImage(image, options)
         panel_is_full_page = full_page_flags,
         reader_ui = self.ui,
         panel_refresh_settings = self.settings,
-        magnifier_icon_path = self.path and (self.path .. "/assets/magnifier.png"),
-        magnifier_config_callback = function(current_viewer)
-            self:showMagnifierButtonSettings(current_viewer)
-        end,
+
         embedded_source_image = image,
         reading_mode = self.settings.mode,
         crop_mode = self.settings.crop_mode,

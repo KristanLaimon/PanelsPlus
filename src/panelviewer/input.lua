@@ -412,6 +412,25 @@ return function(PanelViewer)
         if not self._zoom_slider_dragging and not inside then
             return false
         end
+        if inside and ges.ges == "touch" then
+            return true
+        end
+        if
+            inside
+            and pos
+            and ges.ges == "hold"
+            and not self._panels_plus_transition_active
+            and not self._panels_plus_boundary_pending
+            and not self._panels_plus_smooth_preview
+        then
+            flushZoomSlider(self)
+            self:startZoomSliderPositioning()
+            local positioning = self._zoom_slider_positioning
+            positioning.direct_drag = true
+            positioning.drag_offset_x = pos.x - (rect.x + rect.w / 2)
+            positioning.drag_offset_y = pos.y - (rect.y + rect.h / 2)
+            return true
+        end
         if pos and (pos.x < rect.x or pos.x > rect.x + rect.w or pos.y < rect.y or pos.y > rect.y + rect.h) then
             if ges.ges == "pan" or ges.ges == "hold_pan" then
                 self._zoom_slider_dragging = true
@@ -544,7 +563,7 @@ return function(PanelViewer)
         if tracker and (tracker.paired or tracker.cancelled) then
             return true
         end
-        local editing = self._zoom_slider_positioning or self._magnifier_positioning
+        local editing = self._zoom_slider_positioning
         if ges.ges == "double_tap" and not editing and self:isMagnifierActive() and self._magnifier_bubble then
             self:clearMagnifierBubble()
             UIManager:setDirty(self, "ui")
@@ -558,30 +577,45 @@ return function(PanelViewer)
             and not self.buttons_visible
             and self:isMagnifierActive()
         then
-            local width, height = self:getPanelViewportSize()
-            local settings = self.panel_refresh_settings or {}
-            local factor = math.max(1, math.min(8, tonumber(settings.magnifier_zoom) or 3))
-            local w, h = width / factor, height / factor
-            return self:zoomMagnifierSelection({ x = ges.pos.x - w / 2, y = ges.pos.y - h / 2, w = w, h = h })
+            if self._magnifier_last_selection then
+                return self:zoomMagnifierSelection(self._magnifier_last_selection)
+            end
+            return true
         end
-        local positioning = self._zoom_slider_positioning or self._magnifier_positioning
-        local editing_magnifier = self._magnifier_positioning ~= nil
+        local positioning = self._zoom_slider_positioning
         if positioning then
             local pos = ges.ges == "swipe" and (ges.end_pos or ges.pos) or ges.pos
-            if ges.ges == "tap" and pos and pos.y >= Screen:scaleBySize(35) and pos.y < Screen:scaleBySize(80) then
-                if editing_magnifier then
-                    self:finishMagnifierPositioning(pos.x < Screen:getWidth() / 2)
-                else
-                    self:finishZoomSliderPositioning(pos.x < Screen:getWidth() / 2)
+            if positioning.direct_drag then
+                if ges.ges == "hold_pan" or ges.ges == "pan" or ges.ges == "swipe" then
+                    local rect = self._zoom_slider_rect
+                    if rect and pos then
+                        local adjusted = {
+                            x = pos.x - positioning.drag_offset_x,
+                            y = pos.y - positioning.drag_offset_y,
+                        }
+                        require("src._widgeteditor").drag(positioning, rect, ges, adjusted, {})
+                        UIManager:setDirty(self, "ui")
+                    end
                 end
+                if
+                    ges.ges == "hold_release"
+                    or ges.ges == "hold_pan_release"
+                    or ges.ges == "pan_release"
+                    or ges.ges == "swipe"
+                then
+                    self:finishZoomSliderPositioning(true)
+                end
+                return true
+            end
+            if ges.ges == "tap" and pos and pos.y >= Screen:scaleBySize(35) and pos.y < Screen:scaleBySize(80) then
+                self:finishZoomSliderPositioning(pos.x < Screen:getWidth() / 2)
             elseif (ges.ges == "pan" or ges.ges == "hold_pan" or ges.ges == "swipe") and pos then
-                local rect = editing_magnifier and self._magnifier_button_rect or self._zoom_slider_rect
+                local rect = self._zoom_slider_rect
                 if rect then
                     require("src._widgeteditor").drag(positioning, rect, ges, pos, {
                         edge_margin = Screen:scaleBySize(24),
                         min_width = Screen:scaleBySize(40),
-                        min_height = Screen:scaleBySize(editing_magnifier and 40 or 120),
-                        square = editing_magnifier,
+                        min_height = Screen:scaleBySize(120),
                     })
                     UIManager:setDirty(self, "ui")
                 end
@@ -590,43 +624,6 @@ return function(PanelViewer)
                 end
             elseif ges.ges == "pan_release" or ges.ges == "hold_pan_release" then
                 positioning.edge, positioning.resize_rect = nil, nil
-            end
-            return true
-        end
-        if self._magnifier_button_hold then
-            if ges.ges == "hold_release" or ges.ges == "hold_pan_release" then
-                self._magnifier_button_hold = nil
-                if self.magnifier_config_callback then
-                    self.magnifier_config_callback(self)
-                end
-            end
-            return true
-        end
-        local button = self._magnifier_button_rect
-        local pos = ges.pos
-        if
-            self.buttons_visible
-            and button
-            and pos
-            and (ges.ges == "tap" or ges.ges == "hold")
-            and pos.x >= button.x
-            and pos.x <= button.x + button.w
-            and pos.y >= button.y
-            and pos.y <= button.y + button.h
-        then
-            if ges.ges == "hold" then
-                self._magnifier_button_hold = true
-            else
-                local settings = self.panel_refresh_settings
-                if settings then
-                    settings.magnifier_enabled = settings.magnifier_enabled == false
-                    self:syncMagnifierMode()
-                    if self.panel_zoom_save_callback then
-                        self.panel_zoom_save_callback()
-                    end
-                    self:clearMagnifierBubble()
-                    UIManager:setDirty(self, "ui")
-                end
             end
             return true
         end
@@ -857,6 +854,7 @@ return function(PanelViewer)
     --- @return boolean|nil handled Whether the image switch was handled.
     function PanelViewer:onShowNextImage()
         self:clearMagnifierBubble()
+        self._magnifier_last_selection = nil
         if self._panels_plus_boundary_pending or self._panels_plus_smooth_preview then
             return true
         end
@@ -883,6 +881,7 @@ return function(PanelViewer)
     --- @return boolean|nil handled Whether the image switch was handled.
     function PanelViewer:onShowPrevImage()
         self:clearMagnifierBubble()
+        self._magnifier_last_selection = nil
         if self._panels_plus_boundary_pending or self._panels_plus_smooth_preview then
             return true
         end

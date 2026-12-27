@@ -106,7 +106,6 @@ return function(PanelViewer)
                 and not self._panels_plus_closed
                 and not self.buttons_visible
                 and not self._zoom_slider_positioning
-                and not self._magnifier_positioning
                 and not self._panels_plus_transition_active
                 and UIManager:getTopmostVisibleWidget() == self
         end)
@@ -124,26 +123,19 @@ return function(PanelViewer)
         self:clearMagnifierBubble()
         local settings = self.panel_refresh_settings or {}
         local adapter = require("src.plugins-support.magnifier")
-        local engine, plugin = adapter.provider(self.reader_ui, settings.magnifier_provider)
-        local function native()
-            return require("src._magnifierbubble"),
-                {
-                    zoom = function()
-                        return math.max(1, math.min(8, tonumber(settings.magnifier_zoom) or 3))
-                    end,
-                }
-        end
+        local engine = adapter.provider(self.reader_ui, settings.magnifier_provider)
         local external = engine ~= nil
         if not engine then
-            engine, plugin = native()
+            engine = require("src._magnifierbubble")
         end
-        local ok, bubble = pcall(adapter.makeBubble, self, rect, engine, plugin)
+        local ok, bubble = pcall(adapter.makeBubble, self, rect, engine)
         if external and (not ok or not bubble) then
-            engine, plugin = native()
-            ok, bubble = pcall(adapter.makeBubble, self, rect, engine, plugin)
+            engine = require("src._magnifierbubble")
+            ok, bubble = pcall(adapter.makeBubble, self, rect, engine)
         end
         if ok and bubble then
             self._magnifier_bubble = bubble
+            self._magnifier_last_selection = rect
             UIManager:setDirty(self, "ui")
             return true
         end
@@ -165,8 +157,8 @@ return function(PanelViewer)
         self._center_x_ratio = math.max(0, math.min(1, (center_x - image.dimen.x + (image._offset_x or 0)) / width))
         self._center_y_ratio = math.max(0, math.min(1, (center_y - image.dimen.y + (image._offset_y or 0)) / height))
         local viewport_w, viewport_h = self:getPanelViewportSize()
-        local factor =
-            math.max(1, math.min(8, tonumber(settings.magnifier_zoom) or 3, viewport_w / rect.w, viewport_h / rect.h))
+        local factor = math.max(1, math.min(viewport_w / rect.w, viewport_h / rect.h))
+        self._magnifier_last_selection = rect
         self:onZoomIn(factor - 1)
         return true
     end
@@ -198,121 +190,5 @@ return function(PanelViewer)
         bb:paintRect(x, y + h - line, w, line, color)
         bb:paintRect(x, y, line, h, color)
         bb:paintRect(x + w - line, y, line, h, color)
-    end
-    function PanelViewer:startMagnifierPositioning(return_callback, resize)
-        local width, height = self:getPanelViewportSize()
-        local rect = self._magnifier_button_rect or { x = width - 80, y = height / 2, w = 56, h = 56 }
-        local settings = self.panel_refresh_settings or {}
-        self._magnifier_positioning = {
-            x = settings.magnifier_button_x or rect.x / math.max(1, width - rect.w),
-            y = settings.magnifier_button_y or rect.y / math.max(1, height - rect.h),
-            viewport_w = width,
-            viewport_h = height,
-            width = rect.w,
-            height = rect.h,
-            resize = resize,
-            buttons_visible = self.buttons_visible,
-            with_title_bar = self.with_title_bar,
-            fullscreen = self.fullscreen,
-            progress_bar_visible = self.progress_bar_visible,
-            key_events = self.key_events,
-            return_callback = return_callback,
-        }
-        self.key_events = {}
-        self.buttons_visible, self.with_title_bar, self.fullscreen, self.progress_bar_visible =
-            false, false, true, false
-        self:update()
-    end
-
-    function PanelViewer:finishMagnifierPositioning(save)
-        local p = self._magnifier_positioning
-        if not p then
-            return
-        end
-        if save then
-            local settings = self.panel_refresh_settings
-            settings.magnifier_button_x, settings.magnifier_button_y = p.x, p.y
-            if p.resize then
-                settings.magnifier_button_size = p.width / math.min(p.viewport_w, p.viewport_h)
-            end
-            if self.panel_zoom_save_callback then
-                self.panel_zoom_save_callback()
-            end
-        end
-        self._magnifier_positioning = nil
-        self.buttons_visible, self.with_title_bar = p.buttons_visible, p.with_title_bar
-        self.fullscreen, self.progress_bar_visible, self.key_events = p.fullscreen, p.progress_bar_visible, p.key_events
-        self:update()
-        if p.return_callback then
-            p.return_callback()
-        end
-    end
-
-    function PanelViewer:paintMagnifierButton(bb)
-        local p = self._magnifier_positioning
-        local settings = self.panel_refresh_settings or {}
-        self._magnifier_button_rect = nil
-        if
-            not p
-            and (
-                not self.buttons_visible
-                or settings.panel_zoom_mode ~= "magnifier"
-                or settings.magnifier_button_enabled == false
-            )
-        then
-            return
-        end
-        local width, height = self:getPanelViewportSize()
-        if p then
-            width, height = p.viewport_w, p.viewport_h
-        end
-        local size = p and p.width
-            or (settings.magnifier_button_size and settings.magnifier_button_size * math.min(width, height))
-            or Screen:scaleBySize(56)
-        size = math.max(1, math.floor(math.min(size, width, height)))
-        local x = math.floor((p and p.x or settings.magnifier_button_x or 0.85) * math.max(0, width - size))
-        local y = math.floor((p and p.y or settings.magnifier_button_y or 0.5) * math.max(0, height - size))
-        self._magnifier_button_rect = { x = x, y = y, w = size, h = size }
-        local blit = require("ffi/blitbuffer")
-        local active = settings.magnifier_enabled ~= false
-        bb:paintRoundedRect(x, y, size, size, blit.COLOR_BLACK, math.floor(size / 2))
-        local border = math.max(1, Screen:scaleBySize(2))
-        bb:paintRoundedRect(
-            x + border,
-            y + border,
-            size - border * 2,
-            size - border * 2,
-            blit.COLOR_WHITE,
-            math.floor(size / 2)
-        )
-        if self.magnifier_icon_path then
-            local icon_size = math.max(1, math.floor(size * 0.6))
-            if not self._magnifier_icon or self._magnifier_icon_size ~= icon_size then
-                if self._magnifier_icon then
-                    self._magnifier_icon:free()
-                end
-                self._magnifier_icon = require("ui/widget/imagewidget"):new({
-                    file = self.magnifier_icon_path,
-                    width = icon_size,
-                    height = icon_size,
-                    alpha = true,
-                })
-                self._magnifier_icon_size = icon_size
-            end
-            self._magnifier_icon:paintTo(
-                bb,
-                x + math.floor((size - icon_size) / 2),
-                y + math.floor((size - icon_size) / 2)
-            )
-        end
-        if active then
-            bb:paintRect(
-                x + math.floor(size * 0.35),
-                y + math.floor(size * 0.83),
-                math.floor(size * 0.3),
-                border,
-                blit.COLOR_BLACK
-            )
-        end
     end
 end

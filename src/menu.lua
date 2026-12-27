@@ -190,13 +190,6 @@ function Menu.panelZoomItems(self, include_slider_settings, native_radio)
             end,
         }
     end
-    items[#items + 1] = {
-        id = "magnifier_button_settings",
-        text = _("Magnifier button settings…"),
-        callback = function()
-            self:showMagnifierButtonSettings(self.getOpenPanelViewer and self:getOpenPanelViewer())
-        end,
-    }
     if include_slider_settings then
         items[#items + 1] = {
             text = _("Slider settings"),

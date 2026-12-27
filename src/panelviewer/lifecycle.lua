@@ -225,10 +225,7 @@ return function(PanelViewer)
             self._magnifier_animation = nil
         end
         self:clearMagnifierBubble()
-        if self._magnifier_icon then
-            self._magnifier_icon:free()
-            self._magnifier_icon = nil
-        end
+        self._magnifier_last_selection = nil
         self._annotation_closing = true
         local surface = self._annotation_surface
         local ink = self.reader_ui

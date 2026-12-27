@@ -2,6 +2,51 @@
 -- engine-specific calls here so a changed or missing engine falls back cleanly.
 local Adapter = {}
 
+-- Magnifier 0.3.0 wraps ReaderHighlight.onHold and can consume the event
+-- before KOReader reaches Panels+'s panel-zoom hook. A reader touch zone
+-- takes precedence only for the conflicting case; returning false leaves the
+-- original highlight/Magnifier chain in charge.
+function Adapter.registerReaderHoldPriority(controller)
+    local ui = controller.ui
+    if not (ui and ui.paging and ui.registerTouchZones) then
+        return
+    end
+    local manager = require("ui/uimanager")
+    local zones = {
+        {
+            id = "panels_plus_magnifier_hold",
+            ges = "hold",
+            screen_zone = { ratio_x = 0, ratio_y = 0, ratio_w = 1, ratio_h = 1 },
+            overrides = { "readerhighlight_hold" },
+            handler = function(ges)
+                local magnifier = ui.magnifier
+                local highlight = ui.highlight
+                if
+                    not (
+                        type(magnifier) == "table"
+                        and magnifier.enabled == true
+                        and type(magnifier.wrapHighlight) == "function"
+                        and highlight
+                        and ges
+                        and ges.pos
+                    )
+                then
+                    return false
+                end
+                if not controller:isEnabled() or not controller:opensOnHold() then
+                    return false
+                end
+                if manager:getTopmostVisibleWidget() ~= ui then
+                    return false
+                end
+                return controller:showPanelSequence(highlight, ges) or false
+            end,
+        },
+    }
+    controller._panels_plus_zones = zones
+    ui:registerTouchZones(zones)
+end
+
 function Adapter.provider(ui, preference)
     if preference == "panels_plus" then
         return nil
@@ -9,9 +54,6 @@ function Adapter.provider(ui, preference)
     local plugin = ui and ui.magnifier
     local meguru = ui and ui.meguru
     if type(meguru) ~= "table" or meguru.enabled == false or type(plugin) ~= "table" or plugin.enabled == false then
-        return nil
-    end
-    if type(plugin.zoom) ~= "function" then
         return nil
     end
     local ok, engine = pcall(require, "magnifier_engine")
@@ -27,7 +69,7 @@ function Adapter.provider(ui, preference)
     return engine, plugin
 end
 
-function Adapter.makeBubble(viewer, rect, engine, plugin)
+function Adapter.makeBubble(viewer, rect, engine)
     local wg = viewer._image_wg
     local source = wg and wg._bb
     if not (source and wg.dimen) then
@@ -59,9 +101,8 @@ function Adapter.makeBubble(viewer, rect, engine, plugin)
         return nil
     end
     local available_w, available_h, border = engine.bubbleSpan(center)
-    local ok_zoom, level = pcall(plugin.zoom, plugin)
-    level = ok_zoom and tonumber(level) or 3
-    local scale = math.min(display_scale * (level or 3), available_w / sw, available_h / sh)
+    -- Fit the entire selected rectangle; its dimensions determine the zoom.
+    local scale = math.min(available_w / sw, available_h / sh)
     if scale <= 0 then
         return nil
     end
