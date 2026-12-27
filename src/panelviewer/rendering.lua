@@ -334,7 +334,14 @@ return function(PanelViewer)
 
     --- Apply document inversion only to image pixels, leaving letterboxing to night mode.
     function PanelViewer:paintTo(bb, x, y)
-        if (self._zoom_slider_dragging or self._zoom_slider_positioning) and Device:isKindle() then
+        if
+            (
+                self._zoom_slider_dragging
+                or self._zoom_slider_positioning
+                or self._magnifier_selection
+                or self._magnifier_positioning
+            ) and Device:isKindle()
+        then
             -- The e-ink controller may still be reading the previous drag frame.
             UIManager:waitForVSync()
         end
@@ -374,7 +381,10 @@ return function(PanelViewer)
             end
         end
         self:paintZoomSlider(bb)
-        if self._zoom_slider_positioning then
+        self:paintMagnifierSelection(bb)
+        self:paintMagnifierButton(bb)
+        if self._zoom_slider_positioning or self._magnifier_positioning then
+            local editing = self._zoom_slider_positioning or self._magnifier_positioning
             local Blitbuffer = require("ffi/blitbuffer")
             local TextWidget = require("ui/widget/textwidget")
             local Font = require("ui/font")
@@ -384,12 +394,11 @@ return function(PanelViewer)
             bb:paintRect(0, height - 1, width, 1, Blitbuffer.COLOR_BLACK)
             for _, item in ipairs({
                 {
-                    self._zoom_slider_positioning.resize and _("Drag slider edges to resize...")
-                        or _("Changing zoom slider position..."),
+                    editing.resize and _("Drag widget edges to resize...") or _("Changing widget position..."),
                     0.5,
                     8,
                 },
-                { self._zoom_slider_positioning.resize and _("Save size") or _("Save position"), 0.25, 44 },
+                { editing.resize and _("Save size") or _("Save position"), 0.25, 44 },
                 { _("Cancel, go back"), 0.75, 44 },
             }) do
                 local text = TextWidget:new({ text = item[1], face = Font:getFace("cfont", 16) })
@@ -408,7 +417,7 @@ return function(PanelViewer)
         if
             (not self.buttons_visible and not self._zoom_slider_positioning)
             or not self.panel_zoom_settings
-            or (self.panel_zoom_settings.panel_zoom_mode == "in_config" and not self._zoom_slider_positioning)
+            or (self.panel_zoom_settings.panel_zoom_mode ~= nil and self.panel_zoom_settings.panel_zoom_mode ~= "slider" and not self._zoom_slider_positioning)
             or not image
             or not image.dimen
         then

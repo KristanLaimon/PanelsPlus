@@ -123,6 +123,38 @@ describe("ViewerController page-turn animation settings", function()
         assert.equals(2, saved:callCount())
     end)
 
+    it("selects magnifier as the third zooming mode and opens its button settings", function()
+        local controller = makeController(Settings.withDefaults({}))
+        local viewer = { update = function() end }
+        controller:showPanelZoomMenu(viewer)
+        local menu = shownOcrMenu()
+        local mode, button_settings
+        for _, item in ipairs(menu.item_table) do
+            if item.id == "magnifier_mode" then
+                mode = item
+            end
+            if item.id == "magnifier_button_settings" then
+                button_settings = item
+            end
+        end
+        assert.is_not_nil(mode)
+        assert.is_not_nil(button_settings)
+        assert.is_false(mode.checked_func())
+        mode.callback()
+        assert.equals("magnifier", controller.settings.panel_zoom_mode)
+        assert.is_true(controller.settings.magnifier_enabled)
+        menu = shownOcrMenu()
+        for _, item in ipairs(menu.item_table) do
+            if item.id == "magnifier_button_settings" then
+                item.callback()
+                break
+            end
+        end
+        assert.equals("Magnifier button settings", UIManager._last_shown.title)
+        UIManager._last_shown.close_callback()
+        assert.equals("Zoom settings", shownOcrMenu().title)
+    end)
+
     it("previews transparency and restores it when dismissed", function()
         local controller, saved = makeController(Settings.withDefaults({}))
         local old_dialog = package.loaded["ui/widget/buttondialog"]
@@ -557,7 +589,7 @@ describe("ViewerController page-turn animation settings", function()
         local items = UIManager._last_shown[1].item_table
         WordFinder.availableBundledLanguages = original_available
         WordFinder.availableUserLanguages = original_installed
-        assert.equals(11, #items)
+        assert.equals(12, #items)
     end)
 
     it("allows a user model as the only available OCR choice", function()
@@ -643,6 +675,7 @@ describe("ViewerController page-turn animation settings", function()
             "Touch & hold text selection",
             "Panel refresh…",
             "Zoom settings",
+            "Meguru/Magnifier Config",
             "Open advanced options",
         }
         assert.equals(#labels, #menu.item_table)
@@ -885,7 +918,7 @@ describe("ViewerController page-turn animation settings", function()
         end
         local controller = makeController(Settings.withDefaults({}))
         controller:showMoreConfigMenu({})
-        assert.equals(11, #UIManager._last_shown[1].item_table)
+        assert.equals(12, #UIManager._last_shown[1].item_table)
         Device.canDoSwipeAnimation = previous
     end)
 

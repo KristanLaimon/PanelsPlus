@@ -144,6 +144,7 @@ local PanelViewer = ImageViewer:extend({
     mousewheel_zoom_step = 0.2,
 })
 
+require("src.panelviewer.magnifier")(PanelViewer)
 require("src.panelviewer.input")(PanelViewer)
 require("src.panelviewer.rendering")(PanelViewer)
 require("src.panelviewer.selection")(PanelViewer)

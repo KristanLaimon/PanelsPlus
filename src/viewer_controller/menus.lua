@@ -167,6 +167,167 @@ return function(ViewerController)
         return true
     end
 
+    function ViewerController:showMagnifierButtonSettings(viewer, return_callback)
+        local _ = require("gettext")
+        local menu
+        local function reopen()
+            self:showMagnifierButtonSettings(viewer, return_callback)
+        end
+        local function close()
+            menu.close_callback = nil
+            UIManager:close(menu)
+        end
+        local items = {
+            {
+                id = "magnifier_button_enabled",
+                text = _("Magnifier button"),
+                mandatory = self.settings.magnifier_button_enabled ~= false and _("On") or _("Off"),
+                callback = function()
+                    self.settings.magnifier_button_enabled = self.settings.magnifier_button_enabled == false
+                    self:saveSettings()
+                    if viewer and viewer.update then
+                        viewer:update()
+                    end
+                    close()
+                    reopen()
+                end,
+            },
+            {
+                id = "magnifier_button_position",
+                text = _("Position"),
+                enabled = viewer ~= nil and type(viewer.startMagnifierPositioning) == "function",
+                callback = function()
+                    close()
+                    if viewer and viewer.startMagnifierPositioning then
+                        viewer:startMagnifierPositioning(reopen, false)
+                    end
+                end,
+            },
+            {
+                id = "magnifier_button_size",
+                text = _("Size"),
+                enabled = viewer ~= nil and type(viewer.startMagnifierPositioning) == "function",
+                callback = function()
+                    close()
+                    if viewer and viewer.startMagnifierPositioning then
+                        viewer:startMagnifierPositioning(reopen, true)
+                    end
+                end,
+            },
+            {
+                id = "magnifier_button_reset",
+                text = _("Restore defaults"),
+                callback = function()
+                    self.settings.magnifier_button_x, self.settings.magnifier_button_y, self.settings.magnifier_button_size =
+                        nil, nil, nil
+                    self:saveSettings()
+                    if viewer and viewer.update then
+                        viewer:update()
+                    end
+                    close()
+                    reopen()
+                end,
+            },
+        }
+        for level_index, default_level in ipairs({ 2, 3, 4 }) do
+            local key = "magnifier_zoom_slot_" .. level_index
+            local level = tonumber(self.settings[key]) or default_level
+            items[#items + 1] = {
+                id = "magnifier_zoom_" .. level_index,
+                text = string.format(_("Zoom: %g×"), level),
+                mandatory = (self.settings.magnifier_zoom or 3) == level and "✓" or nil,
+                callback = function()
+                    self.settings.magnifier_zoom = level
+                    local _, plugin =
+                        require("src.plugins-support.magnifier").provider(self.ui, self.settings.magnifier_provider)
+                    if plugin and type(plugin.setZoom) == "function" then
+                        pcall(plugin.setZoom, plugin, level)
+                    end
+                    self:saveSettings()
+                    close()
+                    reopen()
+                end,
+                hold_callback = function()
+                    close()
+                    UIManager:show(require("ui/widget/spinwidget"):new({
+                        title_text = _("Magnifier zoom level"),
+                        value = level,
+                        value_min = 1,
+                        value_max = 8,
+                        value_step = 0.1,
+                        value_hold_step = 1,
+                        default_value = default_level,
+                        precision = "%.1f",
+                        ok_always_enabled = true,
+                        callback = function(spin)
+                            self.settings[key] = spin.value
+                            if self.settings.magnifier_zoom == level then
+                                self.settings.magnifier_zoom = spin.value
+                            end
+                            local _, plugin = require("src.plugins-support.magnifier").provider(
+                                self.ui,
+                                self.settings.magnifier_provider
+                            )
+                            if plugin and type(plugin.setZoomSlot) == "function" then
+                                pcall(plugin.setZoomSlot, plugin, level_index, spin.value)
+                            end
+                            self:saveSettings()
+                            reopen()
+                        end,
+                        cancel_callback = reopen,
+                    }))
+                end,
+            }
+        end
+        menu = require("ui/widget/menu"):new({
+            title = _("Magnifier button settings"),
+            item_table = items,
+            close_callback = function()
+                UIManager:close(menu)
+                if return_callback then
+                    return_callback()
+                end
+            end,
+        })
+        menu.onMenuHold = function(_, item)
+            if item.hold_callback then
+                item.hold_callback()
+            end
+            return true
+        end
+        UIManager:show(menu)
+    end
+
+    function ViewerController:showMagnifierSettings(viewer, parent_page)
+        local _ = require("gettext")
+        local menu
+        local labels = { smart = _("Smart"), panels_plus = _("Panels+"), meguru = _("Meguru") }
+        local next_mode = { smart = "panels_plus", panels_plus = "meguru", meguru = "smart" }
+        local items = {
+            {
+                id = "magnifier_provider",
+                text = _("Magnifier To Use"),
+                mandatory = labels[self.settings.magnifier_provider] or labels.smart,
+                callback = function()
+                    self.settings.magnifier_provider = next_mode[self.settings.magnifier_provider] or "panels_plus"
+                    self:saveSettings()
+                    menu.close_callback = nil
+                    UIManager:close(menu)
+                    self:showMagnifierSettings(viewer, parent_page)
+                end,
+            },
+        }
+        menu = require("ui/widget/menu"):new({
+            title = _("Meguru/Magnifier Config"),
+            item_table = items,
+            close_callback = function()
+                UIManager:close(menu)
+                self:showMoreConfigMenu(viewer, parent_page)
+            end,
+        })
+        UIManager:show(menu)
+    end
+
     --- Find a live viewer, including embedded-image viewers which are not tracked
     --- by active_panel_viewer. The explicit context also supports menus in tests.
     function ViewerController:getOpenPanelViewer()
@@ -367,12 +528,26 @@ return function(ViewerController)
             {
                 id = "scale",
                 text = _("Zoom settings"),
-                mandatory = self.settings.panel_zoom_enabled == true and _("On") or _("Off"),
+                mandatory = (
+                    self.settings.panel_zoom_enabled == true
+                    or (self.settings.panel_zoom_mode == "magnifier" and self.settings.magnifier_enabled == true)
+                )
+                        and _("On")
+                    or _("Off"),
                 callback = function()
                     close()
                     self:showPanelZoomMenu(viewer, function()
                         self:showMoreConfigMenu(viewer, menu.page)
                     end)
+                end,
+            },
+            {
+                id = "magnifier_settings",
+                text = _("Meguru/Magnifier Config"),
+                mandatory = "›",
+                callback = function()
+                    close()
+                    self:showMagnifierSettings(viewer, menu.page)
                 end,
             },
             {
@@ -428,7 +603,15 @@ return function(ViewerController)
         local menu
         local items = require("src.menu").panelZoomItems(self)
         for _, item in ipairs(items) do
-            if item.hold_callback then
+            if item.id == "magnifier_button_settings" then
+                item.callback = function()
+                    menu.close_callback = nil
+                    UIManager:close(container)
+                    self:showMagnifierButtonSettings(viewer, function()
+                        self:showPanelZoomMenu(viewer, return_callback)
+                    end)
+                end
+            elseif item.hold_callback then
                 item.hold_callback = function()
                     menu.close_callback = nil
                     UIManager:close(container)
@@ -436,9 +619,12 @@ return function(ViewerController)
                 end
             end
             local callback = item.callback
-            if callback then
+            if callback and item.id ~= "magnifier_button_settings" then
                 item.callback = function()
                     callback()
+                    if viewer and viewer.syncMagnifierMode then
+                        viewer:syncMagnifierMode()
+                    end
                     if viewer and viewer.update then
                         viewer:update()
                     end
@@ -453,7 +639,7 @@ return function(ViewerController)
             item_table = items,
             width = math.min(math.floor(Screen:getWidth() * 0.88), math.floor(Screen:getHeight() * 0.9)),
             height = math.floor(Screen:getHeight() * 0.82),
-            items_per_page = math.min(#items, 8),
+            items_per_page = math.min(#items, 10),
             show_parent = container,
             close_callback = function()
                 UIManager:close(container)

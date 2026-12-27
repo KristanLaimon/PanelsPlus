@@ -85,6 +85,7 @@ Panels+ is a KOReader plugin that improves manga and comic reading by replacing 
 
 - Zoom-friendly screenshot support while reading panels.
 - Open panels with a long press or, if you prefer, a two-finger tap.
+- Magnify a region inside an open panel by placing two fingers at opposite corners and moving them to adjust the selection. Release to show the bubble; double-tap to show or dismiss it. Two-finger gestures inside the panel are reserved for the magnifier while it is enabled.
 - Panels finding on dark-background pages.
 - Animated panel transitions (or even page transitions, optional).
 - Configurable reading order, progress, OCR language, navigation, and crop, transitions & more.
@@ -221,6 +222,15 @@ The final path should look like this:
 ## ⚙️ Configuration & Usage
 
 Configuration is as easy as just using the plugin itself!
+
+In an open panel, tap the center to show controls, then select **More config… →
+Zoom settings → Zooming mode → Magnifier**. Magnifier is off by default. Once
+selected, its button appears with the panel controls: tap it to toggle the
+magnifier, or hold it to change its position, size and zoom levels. The button
+settings are also available in **Zoom settings**. Select a provider under
+**More config… → Meguru/Magnifier Config**. **Smart** uses the Magnifier plugin
+when both it and Meguru are available; otherwise Panels+ draws the bubble.
+**Meguru** also falls back to Panels+ if either plugin is unavailable.
 
 <table>
   <tr>

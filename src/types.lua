@@ -114,13 +114,13 @@ SPDX-License-Identifier: MIT
 --- @alias PPPanelRefreshMode "interval"|"every"|"never"|"koreader"
 
 --- @alias PPZoomGesture '"hold"'|'"two_finger_tap"'|'"spread"'
---- @alias PPZoomMode '"slider"'|'"in_config"'
+--- @alias PPZoomMode '"slider"'|'"in_config"'|'"magnifier"'
 
 --- Global zoom preferences; optional fields also support live proxies and older saved settings.
 --- @class PPPanelZoomSettings
 --- @field panel_zoom_enabled boolean|nil Enable the configured panel zoom gesture; default false.
 --- @field panel_zoom_gesture_type PPZoomGesture|nil Default spread; hold toggles on release and selects text on drag.
---- @field panel_zoom_mode PPZoomMode|nil Slider by default; in_config uses fixed menu multipliers.
+--- @field panel_zoom_mode PPZoomMode|nil Slider by default; in_config uses fixed menu multipliers; magnifier selects the bubble.
 --- @field panel_zoom_factor number|nil Zoom multiplier relative to the saved pre-zoom view; default 1.5.
 --- @field panel_zoom_slider_min number|nil Minimum multiplier; default 0.3, absolute lower limit 0.1.
 --- @field panel_zoom_slider_max number|nil Maximum multiplier; default 3, absolute upper limit 8.

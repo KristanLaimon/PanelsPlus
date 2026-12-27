@@ -6,6 +6,7 @@ plugin_id() {
     case "${1,,}" in
         panels|panels+|panelsplus|panels_plus|panelsplus.koplugin) echo panels_plus ;;
         meguru|meguru.koplugin) echo meguru ;;
+        magnifier|magnifier.koplugin) echo magnifier ;;
         kobo|kobo.koplugin) echo kobo ;;
         ink-away|inkaway|ink-away.koplugin) echo ink-away ;;
         livelight|livelight.koplugin) echo livelight ;;

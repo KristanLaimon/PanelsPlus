@@ -341,7 +341,7 @@ return function(PanelViewer)
         local saved = viewer._gesture_zoom_restore
         if
             settings
-            and settings.panel_zoom_mode ~= "in_config"
+            and (settings.panel_zoom_mode == nil or settings.panel_zoom_mode == "slider")
             and saved
             and saved.base_scale
             and saved.base_scale > 0
@@ -364,7 +364,14 @@ return function(PanelViewer)
     --- @return boolean handled False when the gesture belongs to another control.
     function PanelViewer:handleZoomSliderGesture(ges)
         local rect = self.buttons_visible and self._zoom_slider_rect
-        if not rect or not self.panel_zoom_settings or self.panel_zoom_settings.panel_zoom_mode == "in_config" then
+        if
+            not rect
+            or not self.panel_zoom_settings
+            or (
+                self.panel_zoom_settings.panel_zoom_mode ~= nil
+                and self.panel_zoom_settings.panel_zoom_mode ~= "slider"
+            )
+        then
             self._zoom_slider_dragging = nil
             return false
         end
@@ -530,75 +537,52 @@ return function(PanelViewer)
     --- @param ges table Gesture event.
     --- @return boolean|nil handled Whether the gesture was consumed.
     function PanelViewer:onGesture(ges)
-        local positioning = self._zoom_slider_positioning
+        if ges.ges == "panels_plus_magnifier_update" then
+            return true
+        end
+        local tracker = self._magnifier_tracker
+        if tracker and (tracker.paired or tracker.cancelled) then
+            return true
+        end
+        local editing = self._zoom_slider_positioning or self._magnifier_positioning
+        if ges.ges == "double_tap" and not editing and self:isMagnifierActive() and self._magnifier_bubble then
+            self:clearMagnifierBubble()
+            UIManager:setDirty(self, "ui")
+            return true
+        elseif ges.ges == "double_tap" and not editing and self:isMagnifierActive() and self._gesture_zoom_restore then
+            return self:toggleGestureZoom(ges.pos)
+        elseif
+            ges.ges == "double_tap"
+            and ges.pos
+            and not editing
+            and not self.buttons_visible
+            and self:isMagnifierActive()
+        then
+            local width, height = self:getPanelViewportSize()
+            local settings = self.panel_refresh_settings or {}
+            local factor = math.max(1, math.min(8, tonumber(settings.magnifier_zoom) or 3))
+            local w, h = width / factor, height / factor
+            return self:zoomMagnifierSelection({ x = ges.pos.x - w / 2, y = ges.pos.y - h / 2, w = w, h = h })
+        end
+        local positioning = self._zoom_slider_positioning or self._magnifier_positioning
+        local editing_magnifier = self._magnifier_positioning ~= nil
         if positioning then
             local pos = ges.ges == "swipe" and (ges.end_pos or ges.pos) or ges.pos
             if ges.ges == "tap" and pos and pos.y >= Screen:scaleBySize(35) and pos.y < Screen:scaleBySize(80) then
-                self:finishZoomSliderPositioning(pos.x < Screen:getWidth() / 2)
+                if editing_magnifier then
+                    self:finishMagnifierPositioning(pos.x < Screen:getWidth() / 2)
+                else
+                    self:finishZoomSliderPositioning(pos.x < Screen:getWidth() / 2)
+                end
             elseif (ges.ges == "pan" or ges.ges == "hold_pan" or ges.ges == "swipe") and pos then
-                local rect = self._zoom_slider_rect
+                local rect = editing_magnifier and self._magnifier_button_rect or self._zoom_slider_rect
                 if rect then
-                    if positioning.resize then
-                        if not positioning.edge then
-                            local start = ges.start_pos or pos
-                            local margin = Screen:scaleBySize(24)
-                            if
-                                start.y >= rect.y - margin
-                                and start.y <= rect.y + rect.h + margin
-                                and math.abs(start.x - rect.x) <= margin
-                            then
-                                positioning.edge = "left"
-                            elseif
-                                start.y >= rect.y - margin
-                                and start.y <= rect.y + rect.h + margin
-                                and math.abs(start.x - rect.x - rect.w) <= margin
-                            then
-                                positioning.edge = "right"
-                            elseif
-                                start.x >= rect.x - margin
-                                and start.x <= rect.x + rect.w + margin
-                                and math.abs(start.y - rect.y) <= margin
-                            then
-                                positioning.edge = "top"
-                            elseif
-                                start.x >= rect.x - margin
-                                and start.x <= rect.x + rect.w + margin
-                                and math.abs(start.y - rect.y - rect.h) <= margin
-                            then
-                                positioning.edge = "bottom"
-                            end
-                            if positioning.edge then
-                                positioning.resize_rect = { x = rect.x, y = rect.y, w = rect.w, h = rect.h }
-                            end
-                        end
-                        local initial, edge = positioning.resize_rect, positioning.edge
-                        if initial then
-                            local x, y, w, h = initial.x, initial.y, initial.w, initial.h
-                            if edge == "left" then
-                                x = math.max(0, math.min(initial.x + initial.w - Screen:scaleBySize(40), pos.x))
-                                w = initial.x + initial.w - x
-                            elseif edge == "right" then
-                                w = math.max(Screen:scaleBySize(40), math.min(positioning.viewport_w - x, pos.x - x))
-                            elseif edge == "top" then
-                                y = math.max(0, math.min(initial.y + initial.h - Screen:scaleBySize(120), pos.y))
-                                h = initial.y + initial.h - y
-                            elseif edge == "bottom" then
-                                h = math.max(Screen:scaleBySize(120), math.min(positioning.viewport_h - y, pos.y - y))
-                            end
-                            positioning.width, positioning.height = w, h
-                            positioning.x = x / math.max(1, positioning.viewport_w - w)
-                            positioning.y = y / math.max(1, positioning.viewport_h - h)
-                        end
-                    else
-                        positioning.x = math.max(
-                            0,
-                            math.min(1, (pos.x - rect.w / 2) / math.max(1, positioning.viewport_w - rect.w))
-                        )
-                        positioning.y = math.max(
-                            0,
-                            math.min(1, (pos.y - rect.h / 2) / math.max(1, positioning.viewport_h - rect.h))
-                        )
-                    end
+                    require("src._widgeteditor").drag(positioning, rect, ges, pos, {
+                        edge_margin = Screen:scaleBySize(24),
+                        min_width = Screen:scaleBySize(40),
+                        min_height = Screen:scaleBySize(editing_magnifier and 40 or 120),
+                        square = editing_magnifier,
+                    })
                     UIManager:setDirty(self, "ui")
                 end
                 if ges.ges == "swipe" then
@@ -606,6 +590,43 @@ return function(PanelViewer)
                 end
             elseif ges.ges == "pan_release" or ges.ges == "hold_pan_release" then
                 positioning.edge, positioning.resize_rect = nil, nil
+            end
+            return true
+        end
+        if self._magnifier_button_hold then
+            if ges.ges == "hold_release" or ges.ges == "hold_pan_release" then
+                self._magnifier_button_hold = nil
+                if self.magnifier_config_callback then
+                    self.magnifier_config_callback(self)
+                end
+            end
+            return true
+        end
+        local button = self._magnifier_button_rect
+        local pos = ges.pos
+        if
+            self.buttons_visible
+            and button
+            and pos
+            and (ges.ges == "tap" or ges.ges == "hold")
+            and pos.x >= button.x
+            and pos.x <= button.x + button.w
+            and pos.y >= button.y
+            and pos.y <= button.y + button.h
+        then
+            if ges.ges == "hold" then
+                self._magnifier_button_hold = true
+            else
+                local settings = self.panel_refresh_settings
+                if settings then
+                    settings.magnifier_enabled = settings.magnifier_enabled == false
+                    self:syncMagnifierMode()
+                    if self.panel_zoom_save_callback then
+                        self.panel_zoom_save_callback()
+                    end
+                    self:clearMagnifierBubble()
+                    UIManager:setDirty(self, "ui")
+                end
             end
             return true
         end
@@ -835,6 +856,7 @@ return function(PanelViewer)
     ---
     --- @return boolean|nil handled Whether the image switch was handled.
     function PanelViewer:onShowNextImage()
+        self:clearMagnifierBubble()
         if self._panels_plus_boundary_pending or self._panels_plus_smooth_preview then
             return true
         end
@@ -860,6 +882,7 @@ return function(PanelViewer)
     ---
     --- @return boolean|nil handled Whether the image switch was handled.
     function PanelViewer:onShowPrevImage()
+        self:clearMagnifierBubble()
         if self._panels_plus_boundary_pending or self._panels_plus_smooth_preview then
             return true
         end

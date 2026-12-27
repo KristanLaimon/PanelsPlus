@@ -10,6 +10,7 @@ output="$(realpath -e -- "$3")"
 [[ -f "$source_dir/_meta.lua" && -f "$source_dir/main.lua" ]] || plugin_error 'Source is not a plugin'
 case "$plugin" in
     meguru) files=(_meta.lua main.lua LICENSE libs assets meguru) ;;
+    magnifier) files=(_meta.lua main.lua magnifier_engine.lua magnifier_button.lua magnifier_zoom.lua magnifier_imageviewer.lua LICENSE assets) ;;
     ink-away) files=(_meta.lua main.lua ink README.md NOTICE.md LICENSE) ;;
     livelight) files=(_meta.lua main.lua) ;;
     kobo)

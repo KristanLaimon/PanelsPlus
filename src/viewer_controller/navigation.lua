@@ -82,6 +82,10 @@ return function(ViewerController)
             panel_is_full_page = full_page_flags,
             reader_ui = self.ui,
             panel_refresh_settings = self.settings,
+            magnifier_icon_path = self.path and (self.path .. "/assets/magnifier.png"),
+            magnifier_config_callback = function(current_viewer)
+                self:showMagnifierButtonSettings(current_viewer)
+            end,
             join_spread_fold = self.settings.join_spread_fold ~= false,
             inkaway_join_spread_fold = self.settings.inkaway_join_spread_fold ~= false,
             inkaway_fit_viewport = self.settings.inkaway_fit_viewport ~= false,

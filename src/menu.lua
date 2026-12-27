@@ -153,9 +153,14 @@ function Menu.panelZoomItems(self, include_slider_settings, native_radio)
     end
     items[#items + 1] = { text = _("Zooming mode"), bold = true, select_enabled = false }
     local updateZoomAmounts
-    for _, choice in ipairs({ { "slider", _("Slider (Long press to config)") }, { "in_config", _("In-config") } }) do
+    for _, choice in ipairs({
+        { "slider", _("Slider (Long press to config)") },
+        { "in_config", _("In-config") },
+        { "magnifier", _("Magnifier") },
+    }) do
         local mode, label = choice[1], choice[2]
         items[#items + 1] = {
+            id = mode == "magnifier" and "magnifier_mode" or nil,
             text_func = function()
                 return choiceText(label, (self.settings.panel_zoom_mode or "slider") == mode)
             end,
@@ -171,6 +176,9 @@ function Menu.panelZoomItems(self, include_slider_settings, native_radio)
             end,
             callback = function()
                 self.settings.panel_zoom_mode = mode
+                if mode == "magnifier" then
+                    self.settings.magnifier_enabled = true
+                end
                 if mode == "slider" then
                     local zoom = require("src._panelzoom")
                     local min, max = zoom.range(self.settings)
@@ -182,6 +190,13 @@ function Menu.panelZoomItems(self, include_slider_settings, native_radio)
             end,
         }
     end
+    items[#items + 1] = {
+        id = "magnifier_button_settings",
+        text = _("Magnifier button settings…"),
+        callback = function()
+            self:showMagnifierButtonSettings(self.getOpenPanelViewer and self:getOpenPanelViewer())
+        end,
+    }
     if include_slider_settings then
         items[#items + 1] = {
             text = _("Slider settings"),

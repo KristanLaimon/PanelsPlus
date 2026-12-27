@@ -28,6 +28,8 @@ return function(PanelViewer)
     --- Schedule the page repaint without assuming layout already happened.
     function PanelViewer:onShow()
         self._panels_plus_closed = nil
+        self:syncMagnifierMode()
+        self:beginMagnifierTracking()
         self.dithered = true
         UIManager:setDirty(self, function()
             if not self:isOpen() or not self.main_frame or not self.main_frame.dimen then
@@ -213,6 +215,20 @@ return function(PanelViewer)
 
     --- Close ImageViewer resources while guarding its final dirty-region callback.
     function PanelViewer:onCloseWidget()
+        if self._magnifier_tracker then
+            self._magnifier_tracker:detach()
+            self._magnifier_tracker = nil
+        end
+        self._magnifier_selection, self._magnifier_target = nil, nil
+        if self._magnifier_animation then
+            UIManager:unschedule(self._magnifier_animation)
+            self._magnifier_animation = nil
+        end
+        self:clearMagnifierBubble()
+        if self._magnifier_icon then
+            self._magnifier_icon:free()
+            self._magnifier_icon = nil
+        end
         self._annotation_closing = true
         local surface = self._annotation_surface
         local ink = self.reader_ui
