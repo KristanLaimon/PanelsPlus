@@ -9,6 +9,7 @@ This index supplements those files; it does not replace them.
 
 | Directory | Project / upstream | License and notices |
 | --- | --- | --- |
+| `plugins/magnifier/stable/v0_3_0/` | [Magnifier](https://github.com/Craftwork2720/magnifier.koplugin), Craftwork2720 | [AGPL-3.0](plugins/magnifier/stable/v0_3_0/LICENSE); bundled icon notice in [assets/LICENSE-lucide.txt](plugins/magnifier/stable/v0_3_0/assets/LICENSE-lucide.txt) |
 | `plugins/ink-away/stable/v4_5_4/` | [Ink Away](https://github.com/EmirErtorer/ink-away.koplugin), Emir Devlet Ertörer | [MIT](plugins/ink-away/stable/v4_5_4/LICENSE); additional asset and third-party notices in [NOTICE.md](plugins/ink-away/stable/v4_5_4/NOTICE.md) |
 | `plugins/ink-away/stable/v4_8_0/` | [Ink Away](https://github.com/EmirErtorer/ink-away.koplugin), Emir Devlet Ertörer | [MIT](plugins/ink-away/stable/v4_8_0/LICENSE); additional asset and third-party notices in [NOTICE.md](plugins/ink-away/stable/v4_8_0/NOTICE.md) |
 | `plugins/livelight/stable/v1_2_0/` | [LiveLight](https://github.com/ironicsans/livelight.koplugin), David Friedman | AGPL-3.0-only per upstream package.json; [full license](plugins/livelight/LICENSE), retained separately because the release ZIP omits it |

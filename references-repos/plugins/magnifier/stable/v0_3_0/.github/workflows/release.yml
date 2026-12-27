@@ -1,0 +1,66 @@
+name: Release
+
+# Push a tag like "v0.1.0" to build magnifier.koplugin.zip and attach it to a
+# GitHub Release. The asset name is fixed; installers look for it by name.
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # A hyphen after the version marks a prerelease, which /releases/latest skips.
+      - name: Decide whether this tag is a prerelease
+        id: kind
+        run: |
+          case "$GITHUB_REF_NAME" in
+            *-*) prerelease=true ;;
+            *)   prerelease=false ;;
+          esac
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+          echo "Tag $GITHUB_REF_NAME -> prerelease=$prerelease"
+
+      # A stale _meta.lua makes every installed copy compare wrongly, silently.
+      - name: Check that _meta.lua version matches the tag
+        run: |
+          tag_version="${GITHUB_REF_NAME#v}"
+          meta_version=$(grep -oP 'version\s*=\s*"\K[^"]+' _meta.lua)
+          echo "Tag version:       $tag_version"
+          echo "_meta.lua version: $meta_version"
+          if [ -z "$meta_version" ]; then
+            echo "::error::_meta.lua has no version field."
+            exit 1
+          fi
+          if [ "$tag_version" != "$meta_version" ]; then
+            echo "::error::Tag ($tag_version) does not match _meta.lua version ($meta_version)."
+            exit 1
+          fi
+
+      # The repository root is the plugin, so stage it to get magnifier.koplugin/.
+      # assets/ must ship: the button cannot render without its glyph.
+      - name: Build plugin zip
+        run: |
+          stage="$RUNNER_TEMP/stage"
+          mkdir -p "$stage/magnifier.koplugin"
+          cp -r _meta.lua main.lua magnifier_engine.lua magnifier_button.lua \
+            magnifier_zoom.lua magnifier_imageviewer.lua LICENSE assets \
+            "$stage/magnifier.koplugin/"
+          cd "$stage"
+          zip -r "$GITHUB_WORKSPACE/magnifier.koplugin.zip" magnifier.koplugin \
+            -x "*.git*" -x "*/.DS_Store"
+          unzip -l "$GITHUB_WORKSPACE/magnifier.koplugin.zip"
+
+      - name: Create release
+        uses: softprops/action-gh-release@v3
+        with:
+          prerelease: ${{ steps.kind.outputs.prerelease }}
+          files: magnifier.koplugin.zip
+          generate_release_notes: true

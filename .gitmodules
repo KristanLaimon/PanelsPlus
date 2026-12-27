@@ -16,3 +16,6 @@
 [submodule "references-repos/plugins/livelight/rolling.koplugin"]
 	path = references-repos/plugins/livelight/rolling.koplugin
 	url = https://github.com/ironicsans/livelight.koplugin.git
+[submodule "references-repos/plugins/magnifier/rolling.koplugin"]
+	path = references-repos/plugins/magnifier/rolling.koplugin
+	url = https://github.com/Craftwork2720/magnifier.koplugin
