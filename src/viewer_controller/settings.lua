@@ -156,35 +156,67 @@ return function(ViewerController)
     --- @param viewer PanelViewer Viewer requesting the rotation.
     --- @param mode integer Target `Screen.DEVICE_ROTATED_*` rotation mode.
     --- @return boolean handled Always true for viewer callback dispatch.
-    function ViewerController:setDeviceRotation(viewer, mode)
-        if self.settings.selected_profile_id then
+    function ViewerController:setDeviceRotation(viewer, mode, preserve_profile)
+        if not preserve_profile and self.settings.selected_profile_id then
             self.settings.selected_profile_id = nil
             self:saveSettings()
             self:saveDocSettings(true)
         end
         if viewer.embedded_source_image then
-            return require("src.embedded_image").setDeviceRotation(self, viewer, mode)
+            self._panels_plus_rotation_resizing = true
+            local ok, res = pcall(function()
+                return require("src.embedded_image").setDeviceRotation(self, viewer, mode)
+            end)
+            self._panels_plus_rotation_resizing = nil
+            if not ok then
+                error(res, 0)
+            end
+            return res
         end
         local page = viewer.page
         local panels = viewer.panels
         local start_idx = viewer._images_list_cur or 1
         local buttons_visible = viewer.buttons_visible
-        UIManager:close(viewer)
-        UIManager:broadcastEvent(Event:new("SetRotationMode", mode))
-        UIManager:onRotation()
-        self:showPanelViewerForPage(page, panels, start_idx, { buttons_visible = buttons_visible })
+        self._panels_plus_rotation_resizing = true
+        local ok, err = pcall(function()
+            UIManager:close(viewer)
+            UIManager:broadcastEvent(Event:new("SetRotationMode", mode))
+            UIManager:onRotation()
+            self:showPanelViewerForPage(page, panels, start_idx, { buttons_visible = buttons_visible })
+        end)
+        self._panels_plus_rotation_resizing = nil
+        if not ok then
+            error(err, 0)
+        end
         return true
     end
 
     --- Android's automatic rotation sends ScreenResize after changing the canvas.
     --- The current panel bitmap and ImageViewer layout still use the old size.
     function ViewerController:resizePanelViewer(viewer)
+        if
+            not viewer
+            or viewer._panels_plus_closed
+            or not viewer.panels
+            or self._spread_rotation_busy
+            or self._panels_plus_rotation_resizing
+        then
+            return false
+        end
         local page = viewer.page
         local panels = viewer.panels
         local start_idx = viewer._images_list_cur or 1
         local buttons_visible = viewer.buttons_visible
-        UIManager:close(viewer)
-        return self:showPanelViewerForPage(page, panels, start_idx, { buttons_visible = buttons_visible })
+        self._panels_plus_rotation_resizing = true
+        local ok, res = pcall(function()
+            UIManager:close(viewer)
+            return self:showPanelViewerForPage(page, panels, start_idx, { buttons_visible = buttons_visible })
+        end)
+        self._panels_plus_rotation_resizing = nil
+        if not ok then
+            error(res, 0)
+        end
+        return res
     end
 
     --- Persist a new plugin-only image rotation chosen from the rotation picker.

@@ -13,6 +13,7 @@ local DoubleSpread = require("src._doublespread")
 local Event = require("ui/event")
 local ImageViewer = require("ui/widget/imageviewer")
 local Memory = require("src._memory")
+local Screen = require("device").screen
 local Screenshoter = require("ui/widget/screenshoter")
 local UIManager = require("ui/uimanager")
 local QuickToolbar = require("src._quicktoolbar")
@@ -197,20 +198,112 @@ return function(PanelViewer)
         self.key_events.PanelNavRight = { { "Right" }, { "d" }, { "D" } }
     end
 
+    --- Cancel any deferred gyro/rotation rebuild queued for this viewer.
+    function PanelViewer:cancelPendingRotationResize()
+        if self._pending_rotation_resize then
+            UIManager:unschedule(self._pending_rotation_resize)
+            self._pending_rotation_resize = nil
+        end
+    end
+
+    --- Apply a gyro `SetRotationMode` request on the next tick so `sendEvent`
+    --- finishes before the viewer is closed and reopened in the new orientation.
+    ---
+    --- @param mode integer Target `Screen.DEVICE_ROTATED_*` mode.
+    function PanelViewer:scheduleGyroRotation(mode)
+        self:cancelPendingRotationResize()
+        local task
+        task = function()
+            if self._pending_rotation_resize ~= task then
+                return
+            end
+            self._pending_rotation_resize = nil
+            if
+                self._panels_plus_closed
+                or self._panels_plus_closing
+                or self._panels_plus_replacing
+                or self._panels_plus_rotation_resizing
+                or not self:isOpen()
+            then
+                return
+            end
+            if self.rotation_busy_callback and self.rotation_busy_callback() then
+                return
+            end
+            if mode == Screen:getRotationMode() then
+                return
+            end
+            if not self.device_rotate_callback then
+                return
+            end
+            self._panels_plus_rotation_resizing = true
+            local ok, err = pcall(self.device_rotate_callback, self, mode, true)
+            if not self._panels_plus_closed then
+                self._panels_plus_rotation_resizing = nil
+            end
+            if not ok then
+                error(err, 0)
+            end
+        end
+        self._pending_rotation_resize = task
+        UIManager:nextTick(task)
+    end
+
     --- Android can rotate the screen while this viewer is open. The image list's
     --- current bitmap was rendered for the previous canvas dimensions, and the
     --- base ImageViewer also keeps its outer region and touch ranges from init.
     --- Reopen at the same panel so drawPagePart uses the new canvas size.
     function PanelViewer:onScreenResize(dimen)
-        if self._panels_plus_closed or not dimen or not self.region then
+        if
+            self._panels_plus_closed
+            or self._panels_plus_closing
+            or self._panels_plus_replacing
+            or self._panels_plus_rotation_resizing
+            or not dimen
+            or not self.region
+        then
             return
         end
         if self.region.w == dimen.w and self.region.h == dimen.h then
             return
         end
+        if self.rotation_busy_callback and self.rotation_busy_callback() then
+            return
+        end
+        self:cancelPendingRotationResize()
         if self.screen_resize_callback then
             return self.screen_resize_callback(self)
         end
+    end
+
+    --- Handle KOReader/gyro `SetRotationMode` events on Kobo/Linux.
+    --- `UIManager:sendEvent` stops at the topmost non-toast widget unless a lower
+    --- window has `is_always_active = true`; `ReaderUI` does not, so returning
+    --- `false` would drop the event before `ReaderView:onSetRotationMode` runs.
+    --- Re-broadcasting via `device_rotate_callback` rotates `ReaderView`,
+    --- `SpreadRotation`, and the screen, then reopens at the same panel.
+    ---
+    --- @param mode integer Requested `Screen.DEVICE_ROTATED_*` mode.
+    --- @return boolean handled `true` when scheduled for gyro rotation.
+    function PanelViewer:onSetRotationMode(mode)
+        if self.rotation_busy_callback and self.rotation_busy_callback() then
+            return false
+        end
+        if
+            self._panels_plus_closed
+            or self._panels_plus_closing
+            or self._panels_plus_replacing
+            or self._panels_plus_rotation_resizing
+            or not self.device_rotate_callback
+        then
+            return false
+        end
+        if type(mode) ~= "number" or mode == Screen:getRotationMode() then
+            return true
+        end
+        logger.info("[Panels+] gyro SetRotationMode:", Screen:getRotationMode(), "->", mode)
+        self:scheduleGyroRotation(mode)
+        return true
     end
 
     --- Close ImageViewer resources while guarding its final dirty-region callback.
@@ -256,6 +349,7 @@ return function(PanelViewer)
             UIManager:unschedule(self._zoom_slider_pending)
             self._zoom_slider_pending = nil
         end
+        self:cancelPendingRotationResize()
         self:_cancelPhraseHold()
         self._phrase_selected = nil
         self._panels_plus_closed = true
@@ -315,6 +409,7 @@ return function(PanelViewer)
         self.panel_prerender_callback = nil
         self.embedded_cleanup_callback = nil
         self.screen_resize_callback = nil
+        self.rotation_busy_callback = nil
         QuickToolbar.free(self.quick_controls)
         self.quick_controls = nil
         self.quick_rail = nil

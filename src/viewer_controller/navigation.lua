@@ -180,11 +180,14 @@ return function(ViewerController)
             nav_boundary_commit_callback = function(current_viewer, direction, resolved)
                 return self:commitBoundaryTransition(direction, current_viewer, resolved)
             end,
-            device_rotate_callback = function(current_viewer, mode)
-                return self:setDeviceRotation(current_viewer, mode)
+            device_rotate_callback = function(current_viewer, mode, preserve_profile)
+                return self:setDeviceRotation(current_viewer, mode, preserve_profile)
             end,
             screen_resize_callback = function(current_viewer)
                 return self:resizePanelViewer(current_viewer)
+            end,
+            rotation_busy_callback = function()
+                return self._spread_rotation_busy == true or self._panels_plus_rotation_resizing == true
             end,
             image_rotation_callback = function(current_viewer, value)
                 return self:setViewerImageRotation(current_viewer, value)
