@@ -470,13 +470,16 @@ function EmbeddedImage:showEmbeddedImagePanelsForImage(image, options)
             end
             return true
         end,
-        device_rotate_callback = function(current_viewer, mode)
-            return self:setDeviceRotation(current_viewer, mode)
+        device_rotate_callback = function(current_viewer, mode, preserve_profile)
+            return self:setDeviceRotation(current_viewer, mode, preserve_profile)
         end,
         screen_resize_callback = function(current_viewer)
             return self:reopenEmbeddedImagePanels(current_viewer, {
                 buttons_visible = current_viewer.buttons_visible,
             })
+        end,
+        rotation_busy_callback = function()
+            return self._spread_rotation_busy == true or self._panels_plus_rotation_resizing == true
         end,
         ocr_language_callback = function(current_viewer)
             return self:showOcrLanguageMenu(current_viewer)
